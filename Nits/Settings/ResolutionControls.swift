@@ -1,0 +1,393 @@
+import SwiftUI
+import NitsCore
+import NitsPlatform
+
+struct ResolutionControls: View {
+    let display: ConnectedDisplay
+    @Environment(DisplayListModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ModeSelectionControls(display: display)
+            Divider()
+            HiDPIControls(display: display)
+        }
+    }
+}
+
+/// Coalesced modes that share a logical size and HiDPI flag.
+struct ModeGroup: Identifiable, Hashable {
+    let width: Int
+    let height: Int
+    let isHiDPI: Bool
+    let isNative: Bool
+    let modes: [ModeDescriptor]
+
+    var id: String { "\(width)x\(height)-\(pixelWidth)x\(pixelHeight)" }
+
+    var label: String {
+        var value = "\(width) × \(height)"
+        if isHiDPI { value += " HiDPI" }
+        if isNative { value += " · Native" }
+        return value
+    }
+
+    var pixelWidth: Int { modes.first?.pixelWidth ?? width }
+    var pixelHeight: Int { modes.first?.pixelHeight ?? height }
+
+    var refreshValues: [Double] {
+        Set(modes.map(\.refreshRate)).sorted { $0 > $1 }
+    }
+
+    func refreshLabel(_ refresh: Double) -> String {
+        if refresh <= 0 { return "Default" }
+        return modes.first(where: { $0.refreshRate == refresh })?.refreshLabel ?? "\(refresh) Hz"
+    }
+
+    /// The mode for a refresh choice. An explicit "Default" maps to the mode
+    /// that reports no rate, rather than the matcher's wildcard choice.
+    func mode(for refresh: Double) -> ModeDescriptor? {
+        if refresh <= 0, let unknown = modes.first(where: { $0.refreshRate <= 0 }) {
+            return unknown
+        }
+        let request = ModeMatchRequest(
+            width: width,
+            height: height,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            refreshRate: refresh
+        )
+        return ModeMatcher.match(request, in: modes)
+    }
+
+    static func groups(from modes: [ModeDescriptor]) -> [ModeGroup] {
+        let maxArea = modes.map { $0.pixelWidth * $0.pixelHeight }.max() ?? 0
+        var order: [String] = []
+        var buckets: [String: [ModeDescriptor]] = [:]
+        for mode in modes {
+            let key = "\(mode.width)x\(mode.height)-\(mode.pixelWidth)x\(mode.pixelHeight)"
+            if buckets[key] == nil { order.append(key) }
+            buckets[key, default: []].append(mode)
+        }
+        return order.compactMap { key in
+            guard let groupModes = buckets[key], let first = groupModes.first else { return nil }
+            return ModeGroup(
+                width: first.width,
+                height: first.height,
+                isHiDPI: first.isHiDPI,
+                isNative: first.pixelWidth * first.pixelHeight >= maxArea,
+                modes: groupModes
+            )
+        }
+    }
+}
+
+private struct ModeSelectionControls: View {
+    let display: ConnectedDisplay
+    @Environment(DisplayListModel.self) private var model
+
+    @State private var selectedGroupID: String?
+    @State private var selectedRefresh: Double?
+
+    private var groups: [ModeGroup] { ModeGroup.groups(from: display.modes) }
+
+    private var selectedGroup: ModeGroup? {
+        groups.first { $0.id == selectedGroupID }
+    }
+
+    private var matchedMode: ModeDescriptor? {
+        selectedGroup?.mode(for: selectedRefresh ?? 0)
+    }
+
+    private var canApply: Bool {
+        guard let matchedMode, !model.resolution.isBusy else { return false }
+        return matchedMode != display.currentMode
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Resolution")
+                    .frame(width: 92, alignment: .leading)
+                Picker("Resolution", selection: $selectedGroupID) {
+                    ForEach(groups) { group in
+                        Text(group.label).tag(Optional(group.id))
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .accessibilityLabel("Resolution")
+            }
+
+            if let group = selectedGroup, group.refreshValues.count > 1 {
+                HStack {
+                    Text("Refresh rate")
+                        .frame(width: 92, alignment: .leading)
+                    Picker("Refresh rate", selection: $selectedRefresh) {
+                        ForEach(group.refreshValues, id: \.self) { refresh in
+                            Text(group.refreshLabel(refresh)).tag(Optional(refresh))
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .accessibilityLabel("Refresh rate")
+                }
+            }
+
+            HStack {
+                Text(currentSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Apply") {
+                    guard let matchedMode else { return }
+                    Task { await model.resolution.apply(matchedMode, to: display) }
+                }
+                .disabled(!canApply)
+            }
+        }
+        .task { syncSelection() }
+        .onChange(of: display.currentMode) { _, _ in syncSelection() }
+        .onChange(of: selectedGroupID) { _, newValue in
+            guard let group = groups.first(where: { $0.id == newValue }) else { return }
+            if let selectedRefresh, group.refreshValues.contains(selectedRefresh) { return }
+            selectedRefresh = group.refreshValues.first
+        }
+    }
+
+    private var currentSummary: String {
+        guard let current = display.currentMode else { return "Current mode unavailable" }
+        let refresh = current.refreshLabel.map { " · \($0)" } ?? ""
+        return "Current: \(current.resolutionLabel)\(refresh)"
+    }
+
+    private func syncSelection() {
+        guard let current = display.currentMode else { return }
+        guard let group = groups.first(where: {
+            $0.width == current.width
+                && $0.height == current.height
+                && $0.pixelWidth == current.pixelWidth
+                && $0.pixelHeight == current.pixelHeight
+        }) else { return }
+        selectedGroupID = group.id
+        selectedRefresh = current.refreshRate
+    }
+}
+
+private struct HiDPIControls: View {
+    let display: ConnectedDisplay
+    @Environment(DisplayListModel.self) private var model
+
+    @State private var showCustomEditor = false
+
+    private var overrideState: OverrideFileState {
+        model.resolution.inspectOverride(for: display)
+    }
+
+    private var isManaged: Bool { overrideState.ownership == .managedByNits }
+    private var isForeign: Bool { overrideState.ownership == .foreign }
+    private var hiddenMode: ModeDescriptor? { model.resolution.availableHiddenMode(for: display) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("HiDPI", systemImage: "sparkles")
+                    .font(.headline)
+                Spacer()
+                if isManaged {
+                    Text("Override installed")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Toggle(
+                "Persistent HiDPI override",
+                isOn: Binding(
+                    get: { isManaged },
+                    set: { enabled in
+                        Task {
+                            if enabled {
+                                await model.resolution.installStandardOverride(for: display)
+                            } else {
+                                await model.resolution.removeOverride(for: display)
+                            }
+                        }
+                    }
+                )
+            )
+            .disabled(model.resolution.isBusy || isForeign)
+
+            Text("Applies to every display with vendor \(display.identity.vendor) and product \(display.identity.model). Requires one administrator authorization; the display blinks for about a second while macOS re-enumerates.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if !model.resolution.canSoftReconnect() {
+                Text("A soft reconnect needs at least two active displays; otherwise disconnect and reconnect the display, or reboot, to apply the override.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if isForeign {
+                Label(
+                    "An override from another app exists at \(overrideState.path). Nits will not change it.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.caption)
+                .foregroundStyle(.orange)
+            }
+
+            if let hiddenMode {
+                Button("Apply HiDPI now") {
+                    Task { await model.resolution.applyHiddenHiDPI(for: display) }
+                }
+                .disabled(model.resolution.isBusy)
+                Text("A hidden \(hiddenMode.resolutionLabel) mode is already available; applying it does not need administrator access.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            DisclosureGroup("Custom resolution override…", isExpanded: $showCustomEditor) {
+                CustomResolutionEditor(display: display)
+            }
+        }
+    }
+}
+
+private struct CustomResolutionEditor: View {
+    let display: ConnectedDisplay
+    @Environment(DisplayListModel.self) private var model
+
+    @State private var rows: [EditableSize] = []
+    @State private var format: ScaleResolutionFormat = .standard12
+    @State private var productName: String = ""
+
+    private var isManaged: Bool {
+        model.resolution.inspectOverride(for: display).ownership == .managedByNits
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach($rows) { $row in
+                HStack {
+                    TextField("Width", value: $row.width, format: .number)
+                        .frame(width: 76)
+                        .accessibilityLabel("Logical width")
+                    Text("×")
+                    TextField("Height", value: $row.height, format: .number)
+                        .frame(width: 76)
+                        .accessibilityLabel("Logical height")
+                    Text("pt")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(role: .destructive) {
+                        rows.removeAll { $0.id == row.id }
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Remove resolution")
+                }
+            }
+
+            HStack {
+                Button {
+                    rows.append(EditableSize())
+                } label: {
+                    Label("Add Resolution", systemImage: "plus")
+                }
+                Spacer()
+                Picker("Entry format", selection: $format) {
+                    ForEach(ScaleResolutionFormat.allCases, id: \.self) { format in
+                        Text(format.displayName).tag(format)
+                    }
+                }
+                .frame(maxWidth: 190)
+            }
+
+            TextField("Display product name", text: $productName)
+                .accessibilityLabel("Display product name")
+
+            HStack {
+                Button("Install Override…") {
+                    let sizes = rows.compactMap { $0.logicalResolution }
+                    let name = productName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Task {
+                        await model.resolution.installOverride(
+                            for: display,
+                            logicalSizes: sizes,
+                            format: format,
+                            productName: name.isEmpty ? nil : name
+                        )
+                    }
+                }
+                .disabled(model.resolution.isBusy || rows.isEmpty)
+                .buttonStyle(.borderedProminent)
+
+                Button("Revert Override", role: .destructive) {
+                    Task { await model.resolution.removeOverride(for: display) }
+                }
+                .disabled(model.resolution.isBusy || !isManaged)
+            }
+
+            Text("Sizes are logical points; the override stores 2× backing pixels. It applies to every display with this vendor and product model.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 4)
+        .task { populate() }
+    }
+
+    private func populate() {
+        guard rows.isEmpty else { return }
+        productName = display.name
+        let native = model.resolution.nativeLogicalSize(for: display)
+        let sizes: [LogicalResolution]
+        if let native {
+            sizes = HiDPIOverride.standardLogicalSizes(
+                nativeWidth: native.width,
+                nativeHeight: native.height
+            )
+        } else if let current = display.currentMode {
+            sizes = [LogicalResolution(width: current.width, height: current.height)]
+        } else {
+            sizes = []
+        }
+        rows = sizes.map { EditableSize(width: $0.width, height: $0.height) }
+    }
+}
+
+private struct EditableSize: Identifiable {
+    let id = UUID()
+    var width: Int
+    var height: Int
+
+    init(width: Int = 1920, height: Int = 1080) {
+        self.width = width
+        self.height = height
+    }
+
+    var logicalResolution: LogicalResolution? {
+        guard width > 0, height > 0 else { return nil }
+        return LogicalResolution(width: width, height: height)
+    }
+}
+
+struct ResolutionStatusView: View {
+    @Environment(DisplayListModel.self) private var model
+
+    var body: some View {
+        if let error = model.resolution.errorMessage {
+            Label(error, systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.red)
+                .textSelection(.enabled)
+        } else if let status = model.resolution.statusMessage {
+            Label(status, systemImage: "checkmark.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+    }
+}

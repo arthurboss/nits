@@ -7,6 +7,8 @@ struct DisplaysSettingsView: View {
 
     var body: some View {
         Form {
+            ResolutionStatusView()
+
             Section("Connected Displays") {
                 if model.displays.isEmpty {
                     Text("No displays connected.")
@@ -26,7 +28,7 @@ private struct DisplayDetailView: View {
     let display: ConnectedDisplay
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(display.name)
                     .font(.headline)
@@ -35,21 +37,22 @@ private struct DisplayDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                Spacer()
             }
 
-            Text(display.currentMode?.resolutionLabel ?? "Unknown mode")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            ResolutionControls(display: display)
 
-            Text(display.identity.persistenceKey)
-                .font(.caption.monospaced())
-                .foregroundStyle(.tertiary)
-                .textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(display.identity.persistenceKey)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.tertiary)
+                    .textSelection(.enabled)
 
-            Text(verbatim: "Vendor \(display.identity.vendor) · Model \(display.identity.model) · \(display.modes.count) modes")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+                Text(verbatim: "Vendor \(display.identity.vendor) · Model \(display.identity.model) · \(display.modes.count) modes")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
     }
 }

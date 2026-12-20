@@ -1,0 +1,183 @@
+import CoreGraphics
+import Foundation
+import NitsCore
+import NitsPlatform
+import Observation
+
+/// Coordinates mode changes and HiDPI override actions for the UI.
+@MainActor
+@Observable
+final class ResolutionModel {
+    @ObservationIgnored var onDisplaysChanged: @MainActor () -> Void = {}
+
+    private(set) var busyDisplayID: CGDirectDisplayID?
+    private(set) var statusMessage: String?
+    private(set) var errorMessage: String?
+    /// Incremented after every completed action so views can re-read override state.
+    private(set) var actionGeneration = 0
+
+    private let hidpi = HiDPIService()
+
+    var isBusy: Bool { busyDisplayID != nil }
+
+    func apply(_ mode: ModeDescriptor, to display: ConnectedDisplay) async {
+        guard beginAction(for: display) else { return }
+        let result = await DisplayModeApplier.apply(
+            mode,
+            to: display.displayID,
+            scope: .permanently
+        )
+        finish(
+            result: result.map {
+                "\(display.name) is now using \(mode.resolutionLabel)\(mode.refreshLabel.map { " at \($0)" } ?? "")."
+            }
+        )
+    }
+
+    func applyHiddenHiDPI(for display: ConnectedDisplay) async {
+        guard let current = display.currentMode else {
+            errorMessage = "The display does not report a current mode."
+            return
+        }
+        guard !current.isHiDPI else {
+            errorMessage = "The display is already using a HiDPI mode."
+            return
+        }
+        guard let hidden = hidpi.hiddenMode(matching: current, among: display.hiddenHiDPIModes) else {
+            errorMessage = "No hidden HiDPI mode is available at \(current.resolutionLabel)."
+            return
+        }
+        guard beginAction(for: display) else { return }
+        let result = await hidpi.applyHiddenHiDPIMode(hidden, to: display.displayID)
+        finish(
+            result: result.map {
+                "\(display.name) is now using \(hidden.resolutionLabel)."
+            }
+        )
+    }
+
+    func installStandardOverride(
+        for display: ConnectedDisplay,
+        format: ScaleResolutionFormat = .standard12
+    ) async {
+        guard let native = nativeLogicalSize(for: display) else {
+            errorMessage = "Could not determine the display's native resolution."
+            return
+        }
+        let plan = HiDPIOverridePlan.standard(
+            vendor: display.identity.vendor,
+            product: display.identity.model,
+            productName: display.name,
+            nativeWidth: native.width,
+            nativeHeight: native.height,
+            format: format
+        )
+        await install(plan, for: display)
+    }
+
+    func installOverride(
+        for display: ConnectedDisplay,
+        logicalSizes: [LogicalResolution],
+        format: ScaleResolutionFormat,
+        productName: String?
+    ) async {
+        guard !logicalSizes.isEmpty else {
+            errorMessage = "Add at least one custom resolution."
+            return
+        }
+        let plan = HiDPIOverridePlan(
+            vendor: display.identity.vendor,
+            product: display.identity.model,
+            productName: productName,
+            logicalSizes: logicalSizes,
+            format: format
+        )
+        await install(plan, for: display)
+    }
+
+    func removeOverride(for display: ConnectedDisplay) async {
+        guard beginAction(for: display) else { return }
+        statusMessage = "Waiting for administrator authorization…"
+        let result = await hidpi.removeOverride(for: display)
+        finish(
+            result: result.map { outcome in
+                var message = "Removed the HiDPI override for this display model."
+                if outcome.needsReconnect {
+                    message += " Disconnect and reconnect the display, or reboot, to finish reverting."
+                } else {
+                    message += " macOS re-enumerated its modes."
+                }
+                return message
+            }
+        )
+    }
+
+    func inspectOverride(for display: ConnectedDisplay) -> OverrideFileState {
+        hidpi.overrideState(for: display)
+    }
+
+    func availableHiddenMode(for display: ConnectedDisplay) -> ModeDescriptor? {
+        guard let current = display.currentMode, !current.isHiDPI else { return nil }
+        return hidpi.hiddenMode(matching: current, among: display.hiddenHiDPIModes)
+    }
+
+    func canSoftReconnect() -> Bool {
+        hidpi.canSoftReconnect()
+    }
+
+    func clearMessages() {
+        statusMessage = nil
+        errorMessage = nil
+    }
+
+    func nativeLogicalSize(for display: ConnectedDisplay) -> LogicalResolution? {
+        HiDPIOverride.nativeLogicalSize(from: display.modes)
+    }
+
+    private func install(_ plan: HiDPIOverridePlan, for display: ConnectedDisplay) async {
+        guard beginAction(for: display) else { return }
+        statusMessage = "Waiting for administrator authorization…"
+        let result = await hidpi.install(plan, for: display.displayID)
+        finish(
+            result: result.map { outcome in
+                var message = "Wrote the HiDPI override for vendor \(display.identity.vendor) product \(display.identity.model). Modes: \(outcome.modeCountBefore) → \(outcome.modeCountAfter)."
+                if outcome.needsReconnect {
+                    message += " Disconnect and reconnect the display, or reboot, to apply it."
+                }
+                return message
+            }
+        )
+    }
+
+    private func beginAction(for display: ConnectedDisplay) -> Bool {
+        guard !isBusy else { return false }
+        busyDisplayID = display.displayID
+        statusMessage = nil
+        errorMessage = nil
+        return true
+    }
+
+    private func finish(result: Result<String, DisplayModeApplyError>) {
+        switch result {
+        case .success(let message):
+            statusMessage = message
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+        busyDisplayID = nil
+        actionGeneration += 1
+        onDisplaysChanged()
+    }
+
+    private func finish(result: Result<String, HiDPIError>) {
+        switch result {
+        case .success(let message):
+            statusMessage = message
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+        busyDisplayID = nil
+        actionGeneration += 1
+        onDisplaysChanged()
+    }
+}

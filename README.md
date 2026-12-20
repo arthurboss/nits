@@ -4,7 +4,7 @@ A free, open-source display utility for macOS: custom resolutions and refresh ra
 
 ## Status
 
-Early development (Phase 0: app shell, display enumeration, identity model, launch at login). Features land in phases; see the project plan.
+Early development. Phase 1 adds per-display resolution and refresh selection, hidden HiDPI modes, and persistent HiDPI overrides. Features land in phases; see the project plan.
 
 ## Requirements
 
