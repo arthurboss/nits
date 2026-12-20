@@ -31,7 +31,7 @@ struct GeneralSettingsView: View {
                     }
                 }
 
-                Text("Nits lives in the menu bar and starts without a Dock icon.")
+                Text("Nits lives in the menu bar and starts without a Dock icon. Closing this window keeps Nits running; quit from the menu bar panel or press Command Q.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

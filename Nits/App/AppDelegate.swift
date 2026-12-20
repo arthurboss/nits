@@ -5,10 +5,42 @@ import NitsPlatform
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = DisplayListModel()
     let brightness = BrightnessManager()
+    private let singleInstance = SingleInstanceGuard()
+    private var isPrimaryInstance = false
     private var statusItemController: StatusItemController?
     private var hud: BrightnessHUDController?
 
+    /// Runs before any scene is created. Enforces a single instance and sets
+    /// the accessory policy so the app never flashes a Dock tile or window.
+    /// `LSUIElement` covers double-click launches from a bundle; setting the
+    /// policy here also covers Xcode debug launches and running the executable
+    /// outside a proper `.app`.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        applyMenuBarOnlyPolicy()
+
+        guard singleInstance.acquire() else {
+            // Another copy owns the menu bar surface. Hand focus to it and
+            // leave without creating a status item or window.
+            singleInstance.activateOtherInstance()
+            NSApp.terminate(nil)
+            return
+        }
+
+        if let otherInstance = singleInstance.otherInstance {
+            // A copy that predates the instance lock is already running.
+            singleInstance.release()
+            _ = otherInstance.activate(options: [])
+            NSApp.terminate(nil)
+            return
+        }
+
+        isPrimaryInstance = true
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard isPrimaryInstance else { return }
+        applyMenuBarOnlyPolicy()
+
         let hud = BrightnessHUDController()
         self.hud = hud
         brightness.onBrightnessChange = { state in
@@ -35,6 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.start()
         Task { await brightness.start() }
         UpdaterController.shared.start()
+
+        dismissRestoredWindows()
+        // Some restoration paths materialize a window just after the delegate
+        // callback, so run the cleanup once more on the next turn of the loop.
+        Task { @MainActor in
+            self.dismissRestoredWindows()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -42,5 +81,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         brightness.stop()
         model.prepareForTermination()
         model.stop()
+        singleInstance.release()
+    }
+
+    /// Menu-bar-only app: closing the last window never quits. Quitting is
+    /// explicit, from the panel footer or Command Q.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    /// Reopening the app (for example from Finder or Launchpad) surfaces the
+    /// menu-bar panel instead of creating a window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            statusItemController?.showPanel()
+        }
+        return true
+    }
+
+    private func applyMenuBarOnlyPolicy() {
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    /// The status item is the only intended launch surface. A Settings window
+    /// restored from a previous session is dismissed right after launch.
+    private func dismissRestoredWindows() {
+        for window in NSApp.windows where window.isVisible && !(window is MenuBarPanel) {
+            window.close()
+        }
     }
 }
