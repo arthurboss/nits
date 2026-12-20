@@ -6,12 +6,35 @@ struct BuiltInDisplayControls: View {
     var controller: BuiltInDisplayController
     @State private var confirmingDisable = false
 
+    /// Off is gated by the safety rules; on stays available so an already-off
+    /// built-in can always be restored, external display or not.
+    private var canUseToggle: Bool {
+        guard controller.canToggle else { return false }
+        return controller.isBuiltInDisabled || controller.canDisableBuiltIn
+    }
+
+    private var blockedHint: String? {
+        guard controller.canToggle,
+              !controller.isBuiltInDisabled,
+              !controller.canDisableBuiltIn
+        else { return nil }
+        switch controller.disableBlockedReason {
+        case .displaysAsleep:
+            return "Wake the displays before turning off the built-in display."
+        case .noPhysicalExternal, .fewerThanTwoPhysicalDisplays:
+            return "Connect an external display to turn off the built-in display."
+        case .noBuiltInDisplay, .builtInNotActive, .unsupportedPlatform, .none:
+            return "The built-in display cannot be turned off right now."
+        }
+    }
+
     var body: some View {
         Section {
             Toggle(
                 isOn: Binding(
                     get: { controller.isBuiltInDisabled },
                     set: { wantsOff in
+                        guard !wantsOff || controller.canDisableBuiltIn else { return }
                         if wantsOff, controller.caution == .m3PortableReconnectRisk {
                             confirmingDisable = true
                         } else {
@@ -22,12 +45,18 @@ struct BuiltInDisplayControls: View {
             ) {
                 Label("Built-in display is off", systemImage: "laptopcomputer.slash")
             }
-            .disabled(!controller.canToggle)
+            .disabled(!canUseToggle)
             .help("Keeps the Mac awake with the lid open while the built-in panel is off.")
 
-            Text("Requires at least one external display. The built-in returns when the external disconnects or Nits quits.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if let blockedHint {
+                Text(blockedHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Requires at least one external display. The built-in returns when the external disconnects or Nits quits.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             if controller.isBuiltInDisabled {
                 LabeledContent("Built-in display is off") {
@@ -70,6 +99,7 @@ struct BuiltInDisplayControls: View {
                 )
             )
             .disabled(!controller.canToggle)
+            .help("Requires an external display; the rule never turns the built-in off without one.")
 
             Label(
                 "AirPlay, Sidecar, DisplayLink and virtual displays are ignored. At least one physical external display must be active.",

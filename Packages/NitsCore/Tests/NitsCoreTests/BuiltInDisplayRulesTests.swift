@@ -100,6 +100,28 @@ struct BuiltInDisplayRulesTests {
             == .blocked(.displaysAsleep))
     }
 
+    @Test("The UI gate offers off only when the disable rules allow it")
+    func uiGateMatchesDisableRules() {
+        #expect(BuiltInDisplayRules.canDisable(
+            displays: [builtIn(), external(id: 2, key: "ext")],
+            supportsDisabling: true
+        ))
+        #expect(!BuiltInDisplayRules.canDisable(displays: [builtIn()], supportsDisabling: true))
+        #expect(!BuiltInDisplayRules.canDisable(
+            displays: [builtIn(), external(id: 2, key: "airplay", kind: .airPlay)],
+            supportsDisabling: true
+        ))
+        #expect(!BuiltInDisplayRules.canDisable(
+            displays: [builtIn(), external(id: 2, key: "ext")],
+            supportsDisabling: true,
+            displaysAsleep: true
+        ))
+        #expect(!BuiltInDisplayRules.canDisable(
+            displays: [builtIn(), external(id: 2, key: "ext")],
+            supportsDisabling: false
+        ))
+    }
+
     @Test("A disabled built-in is brought back by the manual toggle")
     func manualEnable() {
         let displays = [builtIn(online: false, active: false), external(id: 2, key: "ext")]
