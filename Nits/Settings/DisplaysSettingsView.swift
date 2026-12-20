@@ -4,6 +4,7 @@ import NitsPlatform
 
 struct DisplaysSettingsView: View {
     @Environment(DisplayListModel.self) private var model
+    @Environment(BrightnessManager.self) private var brightness
 
     var body: some View {
         Form {
@@ -15,7 +16,7 @@ struct DisplaysSettingsView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.displays) { display in
-                        DisplayDetailView(display: display)
+                        DisplayDetailView(display: display, brightness: brightness)
                     }
                 }
             }
@@ -26,6 +27,7 @@ struct DisplaysSettingsView: View {
 
 private struct DisplayDetailView: View {
     let display: ConnectedDisplay
+    let brightness: BrightnessManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -52,6 +54,8 @@ private struct DisplayDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
+
+            BrightnessControlView(manager: brightness, displayID: display.displayID)
         }
         .padding(.vertical, 4)
     }

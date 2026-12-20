@@ -1,4 +1,5 @@
 import AppKit
+import NitsPlatform
 
 @MainActor
 final class StatusItemController: NSObject {
@@ -7,9 +8,9 @@ final class StatusItemController: NSObject {
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
 
-    init(model: DisplayListModel) {
+    init(model: DisplayListModel, brightness: BrightnessManager) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        panel = MenuBarPanel(model: model)
+        panel = MenuBarPanel(model: model, brightness: brightness)
         super.init()
 
         if let button = statusItem.button {

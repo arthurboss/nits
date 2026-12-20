@@ -1,11 +1,12 @@
 import AppKit
+import NitsPlatform
 import SwiftUI
 
 @MainActor
 final class MenuBarPanel: NSPanel {
-    static let panelSize = NSSize(width: 340, height: 440)
+    static let panelSize = NSSize(width: 340, height: 560)
 
-    init(model: DisplayListModel) {
+    init(model: DisplayListModel, brightness: BrightnessManager) {
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.panelSize),
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
@@ -25,7 +26,9 @@ final class MenuBarPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = true
 
-        contentViewController = NSHostingController(rootView: MenuBarPanelView(model: model))
+        contentViewController = NSHostingController(
+            rootView: MenuBarPanelView(model: model, brightness: brightness)
+        )
         setContentSize(Self.panelSize)
     }
 
