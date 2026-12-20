@@ -3,12 +3,12 @@
     <channel>
         <title>Nits</title>
         <item>
-            <title>0.1.1</title>
-            <pubDate>Mon, 21 Dec 2026 00:49:37 +0100</pubDate>
-            <sparkle:version>2</sparkle:version>
-            <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+            <title>0.1.2</title>
+            <pubDate>Mon, 21 Dec 2026 00:58:27 +0100</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.1.1.zip" length="2682804" type="application/octet-stream" sparkle:edSignature="Xm0yOl+ijFReclrEA0BGsiBK+N4Jsy7tP2XfD+cJPeOwK1GCMduPZGBn40HNTsR66rEoAd5ccHB2n+fOXHUWBA=="/>
+            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.1.2.zip" length="2684999" type="application/octet-stream" sparkle:edSignature="6WTY2bcrpWcYNFh4qyvyOj8sQXKvcs8P5sk9UEP7rGqjCVOXYlDdJH89S6F9dzd9vFc6wOHhEhIxOlx2hGJbBQ=="/>
         </item>
     </channel>
 </rss>
