@@ -1,0 +1,261 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release, for example v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      sparkle_key_present: ${{ steps.sparkle.outputs.present }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Release tag must look like v1.2.3, got: $TAG" >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "build=${GITHUB_RUN_NUMBER}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check Sparkle signing key
+        id: sparkle
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          if [ -n "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SPARKLE_PRIVATE_KEY is not set. The release will be created without an appcast update."
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Test NitsCore
+        run: swift test --package-path Packages/NitsCore
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build }}
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Nits.xcodeproj \
+            -scheme Nits \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath "$RUNNER_TEMP/Nits.xcarchive" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGNING_REQUIRED=YES \
+            CODE_SIGNING_ALLOWED=YES \
+            ENABLE_HARDENED_RUNTIME=YES \
+            archive
+
+      - name: Verify signature
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Nits.xcarchive/Products/Applications/Nits.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --verbose=4 "$app" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+          if ! grep -q 'flags=.*runtime' "$RUNNER_TEMP/codesign.txt"; then
+            echo "Hardened runtime is missing from the signature." >&2
+            exit 1
+          fi
+
+      - name: Package app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Nits.xcarchive/Products/Applications/Nits.app"
+          dist="$RUNNER_TEMP/dist"
+          mkdir -p "$dist"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$dist/Nits-$VERSION.zip"
+          staging="$RUNNER_TEMP/dmg"
+          mkdir -p "$staging"
+          cp -R "$app" "$staging/Nits.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create \
+            -volname "Nits $VERSION" \
+            -srcfolder "$staging" \
+            -ov -format UDZO \
+            "$dist/Nits-$VERSION.dmg"
+          (
+            cd "$dist"
+            shasum -a 256 ./*.zip ./*.dmg > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/dist"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$dist"/* --clobber
+          else
+            gh release create "$TAG" "$dist"/* \
+              --verify-tag \
+              --title "Nits $VERSION" \
+              --generate-notes
+          fi
+
+  appcast:
+    needs: build
+    if: needs.build.outputs.sparkle_key_present == 'true'
+    runs-on: macos-26
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/dist
+
+      - name: Download Sparkle tools
+        env:
+          SPARKLE_TOOLS_VERSION: "2.7.0"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          curl --fail --location --silent --show-error \
+            "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_TOOLS_VERSION}/Sparkle-${SPARKLE_TOOLS_VERSION}.tar.xz" \
+            --output "$RUNNER_TEMP/sparkle.tar.xz"
+          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          test -x "$RUNNER_TEMP/sparkle/bin/generate_appcast"
+
+      - name: Check out gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth_url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          pages="$RUNNER_TEMP/pages"
+          heads="$(git ls-remote --heads "$auth_url" gh-pages)" || {
+            echo "Could not reach the repository to check the gh-pages branch." >&2
+            exit 1
+          }
+          if [ -n "$heads" ]; then
+            git clone --depth 1 --branch gh-pages "$auth_url" "$pages"
+          else
+            mkdir -p "$pages"
+            git -C "$pages" init --quiet
+            git -C "$pages" checkout --quiet -b gh-pages
+          fi
+          git -C "$pages" config user.name "github-actions[bot]"
+          git -C "$pages" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Generate appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          pages="$RUNNER_TEMP/pages"
+          mkdir -p "$pages/updates"
+          if [ -f "$pages/appcast.xml" ]; then
+            cp "$pages/appcast.xml" "$pages/updates/appcast.xml"
+          fi
+          cp "$RUNNER_TEMP/dist/Nits-$VERSION.zip" "$pages/updates/"
+          prefix="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/updates/"
+          printf '%s\n' "$SPARKLE_PRIVATE_KEY" | \
+            "$RUNNER_TEMP/sparkle/bin/generate_appcast" \
+              --ed-key-file - \
+              --download-url-prefix "$prefix" \
+              --auto-prune-update-files \
+              "$pages/updates"
+          cp "$pages/updates/appcast.xml" "$pages/appcast.xml"
+          rm -f "$pages/updates/appcast.xml"
+          python3 - "$pages/appcast.xml" "$VERSION" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          path, version = sys.argv[1], sys.argv[2]
+          sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+          namespaces = {"sparkle": sparkle}
+
+          for item in ET.parse(path).getroot().iter("item"):
+              short_version = item.findtext("sparkle:shortVersionString", namespaces=namespaces)
+              if short_version != version:
+                  continue
+              enclosure = item.find("enclosure")
+              signature = enclosure.get(f"{{{sparkle}}}edSignature") if enclosure is not None else None
+              if not signature:
+                  sys.exit(f"appcast item for {version} has no EdDSA signature. Check that SUPublicEDKey in Nits/Resources/Info.plist matches SPARKLE_PRIVATE_KEY.")
+              print(f"Appcast item for {version} is signed.")
+              sys.exit(0)
+
+          sys.exit(f"appcast has no item for {version}.")
+          PY
+          touch "$pages/.nojekyll"
+
+      - name: Publish appcast
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          pages="$RUNNER_TEMP/pages"
+          cd "$pages"
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Appcast is unchanged; nothing to publish."
+            exit 0
+          fi
+          git add --all
+          git commit --message "chore: update appcast for $TAG"
+          git push origin gh-pages
