@@ -50,7 +50,7 @@ final class BrightnessHUDController {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false
+        panel.hasShadow = true
         panel.ignoresMouseEvents = true
         panel.contentViewController = hosting
         panel.isReleasedWhenClosed = false
@@ -71,10 +71,10 @@ private struct BrightnessHUDView: View {
                     .font(.system(size: 20, weight: .medium))
                     .symbolRenderingMode(.hierarchical)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(state?.name ?? "Brightness")
+                    Text(verbatim: state?.name ?? String(localized: "Brightness"))
                         .font(.caption.weight(.semibold))
                         .lineLimit(1)
-                    Text(detail)
+                    Text(verbatim: detail)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -89,8 +89,9 @@ private struct BrightnessHUDView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(width: 260, height: 92)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .floatingSurface(cornerRadius: 18)
         .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
     }
 
     private var icon: String {
@@ -106,8 +107,8 @@ private struct BrightnessHUDView: View {
 
     private var detail: String {
         guard let state else { return "" }
-        if state.isPanelOff { return "Panel off (DDC)" }
-        if state.isBlackout { return "Blackout (backlight on)" }
+        if state.isPanelOff { return String(localized: "Panel off (DDC)") }
+        if state.isBlackout { return String(localized: "Blackout (backlight on)") }
         return state.route.label
     }
 }

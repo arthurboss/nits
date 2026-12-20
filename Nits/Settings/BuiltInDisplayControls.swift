@@ -20,16 +20,21 @@ struct BuiltInDisplayControls: View {
                     }
                 )
             ) {
-                Label("Turn off built-in display", systemImage: "laptopcomputer.slash")
+                Label("Built-in display is off", systemImage: "laptopcomputer.slash")
             }
             .disabled(!controller.canToggle)
             .help("Keeps the Mac awake with the lid open while the built-in panel is off.")
+
+            Text("Requires at least one external display. The built-in returns when the external disconnects or Nits quits.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
             if controller.isBuiltInDisabled {
                 LabeledContent("Built-in display is off") {
                     Button("Turn On") {
                         Task { await controller.toggleBuiltIn() }
                     }
+                    .help("Turn the built-in display back on")
                 }
             }
 
