@@ -151,6 +151,10 @@ private struct DisplayRowView: View {
     let model: DisplayListModel
     let brightness: BrightnessManager
 
+    private var canTurnOffBuiltIn: Bool {
+        model.builtInDisplay.canDisableBuiltIn
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             titleRow
@@ -189,9 +193,13 @@ private struct DisplayRowView: View {
                     Image(systemName: "laptopcomputer.slash")
                 }
                 .buttonStyle(.borderless)
-                .help("Turn off the built-in display")
+                .help(
+                    canTurnOffBuiltIn
+                        ? "Turn off the built-in display"
+                        : "Connect an external display to turn off the built-in display."
+                )
                 .accessibilityLabel("Turn off the built-in display")
-                .disabled(!model.builtInDisplay.canToggle)
+                .disabled(!canTurnOffBuiltIn)
             }
         }
     }

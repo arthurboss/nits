@@ -164,6 +164,18 @@ public enum BuiltInDisplayRules {
         return nil
     }
 
+    /// UI gate for the "turn the built-in off" action. `displaysAsleep` comes from
+    /// the workspace wake state, which is not part of `DisplayPresence` alone.
+    /// Turning the built-in back on never consults this.
+    public static func canDisable(
+        displays: [DisplayPresence],
+        supportsDisabling: Bool,
+        displaysAsleep: Bool = false
+    ) -> Bool {
+        guard !displaysAsleep else { return false }
+        return disableBlocker(displays: displays, supportsDisabling: supportsDisabling) == nil
+    }
+
     /// The manual toggle: a disabled built-in is brought back, an active one is
     /// turned off if every safety rule allows it.
     public static func manualAction(

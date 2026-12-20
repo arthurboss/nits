@@ -90,6 +90,27 @@ public final class BuiltInDisplayController {
 
     public var canToggle: Bool { isSupported && shim.isAvailable }
 
+    /// Whether the off action is available right now. Read by the UI so it never
+    /// offers a toggle that the safety rules would block. Turning the built-in
+    /// back on stays possible regardless of the external display.
+    public var canDisableBuiltIn: Bool {
+        !isApplying && BuiltInDisplayRules.canDisable(
+            displays: presence,
+            supportsDisabling: canToggle,
+            displaysAsleep: screensAsleep
+        )
+    }
+
+    /// Why the off action is unavailable right now, or nil when it is available
+    /// (or the transient `isApplying` state holds it shut).
+    public var disableBlockedReason: BuiltInDisplayBlockReason? {
+        if screensAsleep { return .displaysAsleep }
+        return BuiltInDisplayRules.disableBlocker(
+            displays: presence,
+            supportsDisabling: canToggle
+        )
+    }
+
     public func start() {
         refreshPresence()
         evaluate()
