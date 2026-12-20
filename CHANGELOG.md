@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Added
+
+- Enforced menu-bar-only lifecycle: accessory activation policy, no Dock or Cmd-Tab entry, no window at launch, Settings closes back to the menu bar, and the status item persists for the app lifetime.
+- Single-instance guard using a non-blocking exclusive lock plus running-app check: a second launch activates the existing instance and exits without creating UI.
+- README notes one-instance behavior and Settings/quit guidance in General settings.
+
+### Changed
+
+- Sparkle signing key rotated for this release; install 0.1.1 manually once if updating from 0.1.0.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
@@ -27,5 +39,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Other tools holding the DDC user client (for example BetterDisplay) can block DDC traffic.
 - A virtual-display mirror fallback for panels beyond the WindowServer HiDPI cap is deferred past 1.0.
 
-[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/arthurboss/nits/releases/tag/v0.1.1
 [0.1.0]: https://github.com/arthurboss/nits/releases/tag/v0.1.0
