@@ -1,0 +1,53 @@
+name: Nits
+
+options:
+  bundleIdPrefix: com.arthurboss
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.7.0"
+  NitsCore:
+    path: Packages/NitsCore
+  NitsPlatform:
+    path: Packages/NitsPlatform
+
+targets:
+  Nits:
+    type: application
+    platform: macOS
+    sources:
+      - path: Nits
+        excludes:
+          - Resources/Info.plist
+          - Resources/Nits.entitlements
+    dependencies:
+      - package: NitsCore
+        product: NitsCore
+      - package: NitsPlatform
+        product: NitsPlatform
+      - package: Sparkle
+        product: Sparkle
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.arthurboss.nits
+        PRODUCT_NAME: Nits
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        INFOPLIST_FILE: Nits/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Nits/Resources/Nits.entitlements
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        COMBINE_HIDPI_IMAGES: YES
+        DEAD_CODE_STRIPPING: YES
+        SWIFT_EMIT_LOC_STRINGS: YES

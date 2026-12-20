@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Select newest Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          echo "Using $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Test NitsCore
+        run: swift test --package-path Packages/NitsCore
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build app
+        run: xcodebuild -project Nits.xcodeproj -scheme Nits -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
