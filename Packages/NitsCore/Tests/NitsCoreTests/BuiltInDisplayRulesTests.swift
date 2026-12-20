@@ -63,6 +63,25 @@ struct BuiltInDisplayRulesTests {
         }
     }
 
+    @Test("An offline SkyLight phantom never counts as a physical external")
+    func offlinePhantomIsIgnored() {
+        let phantom = DisplayPresence(
+            displayID: 3,
+            persistenceKey: "phantom",
+            kind: .unknown,
+            isOnline: false,
+            isActive: false,
+            vendor: 0,
+            model: 0,
+            name: ""
+        )
+        #expect(!phantom.isPhysicalExternalActive)
+        #expect(BuiltInDisplayRules.manualAction(
+            displays: [builtIn(), phantom],
+            supportsDisabling: true
+        ) == .blocked(.fewerThanTwoPhysicalDisplays))
+    }
+
     @Test("A virtual external next to a physical one is ignored but harmless")
     func mixedExternalKinds() {
         let displays = [

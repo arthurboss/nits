@@ -30,7 +30,8 @@ public enum DisplayPresenceCollector {
                 isBuiltIn: isBuiltIn,
                 vendor: vendor,
                 model: model,
-                name: name
+                name: name,
+                isVirtualHint: DisplayTopology.isVirtual(displayID)
             )
             return DisplayPresence(
                 displayID: displayID,
@@ -53,7 +54,8 @@ public enum DisplayPresenceCollector {
         isBuiltIn: Bool,
         vendor: UInt32,
         model: UInt32,
-        name: String
+        name: String,
+        isVirtualHint: Bool = false
     ) -> DisplayConnectionKind {
         if isBuiltIn { return .builtIn }
         // DisplayLink USB adapters report the DisplayLink vendor id.
@@ -61,11 +63,23 @@ public enum DisplayPresenceCollector {
         let lowered = name.lowercased()
         if lowered.contains("sidecar") { return .sidecar }
         if lowered.contains("airplay") { return .airPlay }
-        // No public transport query exists; anything else is a real panel or a
-        // virtual display we cannot distinguish, and treating it as physical keeps
-        // the auto rule from turning the built-in off on a guess.
+        // AirPlay, Sidecar and virtual screens are not always marked by vendor or
+        // transport, but their names and identities are reliable enough to keep
+        // them from satisfying the "physical external" safety rule.
+        if isVirtualHint
+            || (vendor == 0 && model == 0)
+            || virtualNameMarkers.contains(where: { lowered.contains($0) }) {
+            return .virtual
+        }
+        // No public transport query exists. Everything left is a real panel or a
+        // virtual display we cannot distinguish; treat it as physical, which is
+        // the conservative choice for the built-in-off rule.
         return .unknown
     }
+
+    private static let virtualNameMarkers = [
+        "virtual", "betterdisplay", "dummy", "deskpad", "spacedesk", "ipad",
+    ]
 
     private static func activeDisplayIDs() -> [CGDirectDisplayID] {
         var count: UInt32 = 0
