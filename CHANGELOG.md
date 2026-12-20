@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+### Fixed
+
+- The built-in display off toggle and menu bar quick action are disabled when no physical external display is attached, with a hint to connect one. Turning an already-off built-in display back on stays available.
+- Sparkle signing key rotated for this release; install 0.1.2 manually once if updating from 0.1.0 or 0.1.1. Private key backup saved on the build Mac at `~/.config/nits/sparkle-private-key`.
+
 ## [0.1.1] - 2026-12-21
 
 ### Added
@@ -39,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Other tools holding the DDC user client (for example BetterDisplay) can block DDC traffic.
 - A virtual-display mirror fallback for panels beyond the WindowServer HiDPI cap is deferred past 1.0.
 
-[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/arthurboss/nits/releases/tag/v0.1.2
 [0.1.1]: https://github.com/arthurboss/nits/releases/tag/v0.1.1
 [0.1.0]: https://github.com/arthurboss/nits/releases/tag/v0.1.0
