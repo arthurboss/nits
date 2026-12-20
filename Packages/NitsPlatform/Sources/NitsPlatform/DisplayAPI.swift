@@ -80,9 +80,9 @@ public enum DisplayAPI {
     private static func mergedModes(
         for displayID: CGDirectDisplayID
     ) -> (modes: [ModeDescriptor], hidden: [ModeDescriptor]) {
-        let visible = allModes(for: displayID)
-            .filter { isUsableForDesktopGUI($0) }
-            .map(descriptor(for:))
+        let visible = DisplayModeCatalog.allModes(for: displayID)
+            .filter { DisplayModeCatalog.isUsableForDesktopGUI($0) }
+            .map { DisplayModeCatalog.descriptor(for: $0) }
 
         let aspect = nativeAspect(of: visible)
         let knownIDs = Set(visible.map(\.ioDisplayModeID))
@@ -103,12 +103,12 @@ public enum DisplayAPI {
         for displayID: CGDirectDisplayID,
         matching mode: ModeDescriptor
     ) -> CGDisplayMode? {
-        allModes(for: displayID).first { descriptor(for: $0) == mode }
+        DisplayModeCatalog.cgMode(for: displayID, matching: mode)
     }
 
     public static func currentMode(for displayID: CGDirectDisplayID) -> ModeDescriptor? {
-        guard let mode = copyCurrentMode(for: displayID) else { return nil }
-        return descriptor(for: mode)
+        guard let mode = DisplayModeCatalog.currentMode(for: displayID) else { return nil }
+        return DisplayModeCatalog.descriptor(for: mode)
     }
 
     public static func identity(for displayID: CGDirectDisplayID, name: String = "") -> DisplayIdentity {
@@ -166,65 +166,3 @@ public enum DisplayAPI {
     }
 }
 
-#if compiler(>=6.4)
-// Xcode 27 / macOS 27 SDK replaces the C accessors with Swift members and
-// drops Unmanaged wrapping; keep the older SDK path below for Xcode 26 CI.
-private extension DisplayAPI {
-    static func allModes(for displayID: CGDirectDisplayID) -> [CGDisplayMode] {
-        let options = [kCGDisplayShowDuplicateLowResolutionModes as String: kCFBooleanTrue] as CFDictionary
-        guard let rawModes = CGDisplayCopyAllDisplayModes(displayID, options) else { return [] }
-        var modes: [CGDisplayMode] = []
-        modes.reserveCapacity(CFArrayGetCount(rawModes))
-        for index in 0..<CFArrayGetCount(rawModes) {
-            guard let pointer = CFArrayGetValueAtIndex(rawModes, index) else { continue }
-            modes.append(unsafeBitCast(pointer, to: CGDisplayMode.self))
-        }
-        return modes
-    }
-
-    static func copyCurrentMode(for displayID: CGDirectDisplayID) -> CGDisplayMode? {
-        CGDisplayCopyDisplayMode(displayID)
-    }
-
-    static func isUsableForDesktopGUI(_ mode: CGDisplayMode) -> Bool {
-        mode.isUsableForDesktopGUI()
-    }
-
-    static func descriptor(for mode: CGDisplayMode) -> ModeDescriptor {
-        ModeDescriptor(
-            ioDisplayModeID: mode.ioDisplayModeID,
-            width: mode.width,
-            height: mode.height,
-            pixelWidth: mode.pixelWidth,
-            pixelHeight: mode.pixelHeight,
-            refreshRate: mode.refreshRate
-        )
-    }
-}
-#else
-private extension DisplayAPI {
-    static func allModes(for displayID: CGDirectDisplayID) -> [CGDisplayMode] {
-        let options = [kCGDisplayShowDuplicateLowResolutionModes as String: kCFBooleanTrue] as CFDictionary
-        return CGDisplayCopyAllDisplayModes(displayID, options)?.takeRetainedValue() as? [CGDisplayMode] ?? []
-    }
-
-    static func copyCurrentMode(for displayID: CGDirectDisplayID) -> CGDisplayMode? {
-        CGDisplayCopyDisplayMode(displayID)?.takeRetainedValue()
-    }
-
-    static func isUsableForDesktopGUI(_ mode: CGDisplayMode) -> Bool {
-        CGDisplayModeIsUsableForDesktopGUI(mode)
-    }
-
-    static func descriptor(for mode: CGDisplayMode) -> ModeDescriptor {
-        ModeDescriptor(
-            ioDisplayModeID: CGDisplayModeGetIODisplayModeID(mode),
-            width: CGDisplayModeGetWidth(mode),
-            height: CGDisplayModeGetHeight(mode),
-            pixelWidth: CGDisplayModeGetPixelWidth(mode),
-            pixelHeight: CGDisplayModeGetPixelHeight(mode),
-            refreshRate: CGDisplayModeGetRefreshRate(mode)
-        )
-    }
-}
-#endif

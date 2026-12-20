@@ -122,9 +122,31 @@ public final class BrightnessManager {
         states.first { $0.displayID == displayID }
     }
 
+    // MARK: - DDC quiescing
+
+    /// Parks DDC/I2C traffic while another component runs a display transaction.
+    /// Suspensions nest; every `suspendDDC` needs one `resumeDDC`.
+    public var isDDCSuspended: Bool { ddc.isSuspended }
+
+    public func suspendDDC() async {
+        await ddc.suspend()
+    }
+
+    /// Blocking variant for termination paths that cannot await.
+    public func suspendDDCBlocking() {
+        ddc.suspendBlocking()
+    }
+
+    public func resumeDDC() {
+        ddc.resume()
+    }
+
     // MARK: - Refresh / topology
 
     public func refresh(reapply: Bool = true) async {
+        // A refresh rebuilds EDID channels over I2C; skip it entirely while a
+        // display transaction holds the hardware.
+        guard !ddc.isSuspended else { return }
         let displays = DisplayAPI.snapshot()
         let externalIDs = displays
             .filter { !$0.identity.isBuiltin }
@@ -282,7 +304,7 @@ public final class BrightnessManager {
     public func setPanelOff(_ off: Bool, for displayID: CGDirectDisplayID) async {
         guard let index = states.firstIndex(where: { $0.displayID == displayID }) else { return }
         let state = states[index]
-        guard state.route == .ddc else { return }
+        guard state.route == .ddc, !ddc.isSuspended else { return }
 
         let succeeded = await ddc.setPanelPower(!off, for: displayID)
         guard let currentIndex = states.firstIndex(where: { $0.displayID == displayID }) else { return }
@@ -373,6 +395,8 @@ public final class BrightnessManager {
         let task = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled, let self else { return }
+            // A parked queue reports failure; it is not a monitor fault.
+            guard !self.ddc.isSuspended else { return }
             let succeeded = await self.ddc.setBrightness(level: level, for: displayID)
             guard !Task.isCancelled else { return }
             if !succeeded {

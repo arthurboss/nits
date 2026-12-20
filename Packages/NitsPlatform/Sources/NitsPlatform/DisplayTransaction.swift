@@ -119,10 +119,20 @@ public enum DisplayTransaction {
         for change in changes {
             guard let descriptor = change.mode else { continue }
             let targetID = mirrorSource(for: change.displayID) ?? change.displayID
-            guard let mode = matchingMode(for: descriptor, displayID: targetID) else {
+            let result: CGError
+            if let mode = DisplayModeCatalog.bestCGMode(for: descriptor, displayID: targetID) {
+                result = CGConfigureDisplayWithDisplayMode(config, targetID, mode, nil)
+            } else if let mode = DisplayModeCatalog.cgsMode(for: descriptor, displayID: targetID) {
+                // Hidden HiDPI modes have no CGDisplayMode; apply the WindowServer
+                // mode number inside the same transaction.
+                result = SkyLightAPI.configureMode(
+                    displayID: targetID,
+                    modeNumber: mode.modeNumber,
+                    config: config
+                ) ?? .failure
+            } else {
                 continue
             }
-            let result = CGConfigureDisplayWithDisplayMode(config, targetID, mode, nil)
             guard result == .success else { return result.rawValue }
             applied += 1
         }
@@ -154,95 +164,5 @@ public enum DisplayTransaction {
         let source = CGDisplayMirrorsDisplay(displayID)
         guard source != kCGNullDirectDisplay else { return nil }
         return source
-    }
-
-    private static func matchingMode(
-        for descriptor: ModeDescriptor,
-        displayID: CGDirectDisplayID
-    ) -> CGDisplayMode? {
-        let modes = rawModes(for: displayID)
-        guard !modes.isEmpty else { return nil }
-
-        // Prefer the id when the geometry still matches; else the tuple plus the
-        // nearest refresh. Never fall back to a different size or a much lower rate.
-        let exact = modes.first { mode in
-            let candidate = Self.descriptor(for: mode)
-            return candidate.ioDisplayModeID == descriptor.ioDisplayModeID
-                && ModeMatcher.geometryMatches(SavedDisplayMode(mode: descriptor), candidate)
-        }
-        if let exact { return exact }
-
-        let candidates = modes.compactMap { mode -> (CGDisplayMode, ModeDescriptor)? in
-            let candidate = Self.descriptor(for: mode)
-            guard ModeMatcher.geometryMatches(SavedDisplayMode(mode: descriptor), candidate) else {
-                return nil
-            }
-            return (mode, candidate)
-        }
-        guard !candidates.isEmpty else { return nil }
-
-        if descriptor.refreshRate <= 0 {
-            return candidates.max { $0.1.refreshRate < $1.1.refreshRate }?.0
-        }
-        let inTolerance = candidates.filter {
-            $0.1.refreshRate <= 0
-                || abs($0.1.refreshRate - descriptor.refreshRate) <= ModeMatcher.defaultRefreshTolerance
-        }
-        guard !inTolerance.isEmpty else { return nil }
-        return inTolerance.min {
-            abs($0.1.refreshRate - descriptor.refreshRate)
-                < abs($1.1.refreshRate - descriptor.refreshRate)
-        }?.0
-    }
-
-    private static func rawModes(for displayID: CGDirectDisplayID) -> [CGDisplayMode] {
-        let options = [kCGDisplayShowDuplicateLowResolutionModes as String: kCFBooleanTrue] as CFDictionary
-        #if compiler(>=6.4)
-        guard let rawModes = CGDisplayCopyAllDisplayModes(displayID, options) else { return [] }
-        var modes: [CGDisplayMode] = []
-        modes.reserveCapacity(CFArrayGetCount(rawModes))
-        for index in 0..<CFArrayGetCount(rawModes) {
-            guard let pointer = CFArrayGetValueAtIndex(rawModes, index) else { continue }
-            modes.append(unsafeBitCast(pointer, to: CGDisplayMode.self))
-        }
-        return modes
-        #else
-        return CGDisplayCopyAllDisplayModes(displayID, options)?.takeRetainedValue() as? [CGDisplayMode] ?? []
-        #endif
-    }
-
-    private static func descriptor(for mode: CGDisplayMode) -> ModeDescriptor {
-        #if compiler(>=6.4)
-        return ModeDescriptor(
-            ioDisplayModeID: mode.ioDisplayModeID,
-            width: mode.width,
-            height: mode.height,
-            pixelWidth: mode.pixelWidth,
-            pixelHeight: mode.pixelHeight,
-            refreshRate: mode.refreshRate
-        )
-        #else
-        return ModeDescriptor(
-            ioDisplayModeID: CGDisplayModeGetIODisplayModeID(mode),
-            width: CGDisplayModeGetWidth(mode),
-            height: CGDisplayModeGetHeight(mode),
-            pixelWidth: CGDisplayModeGetPixelWidth(mode),
-            pixelHeight: CGDisplayModeGetPixelHeight(mode),
-            refreshRate: CGDisplayModeGetRefreshRate(mode)
-        )
-        #endif
-    }
-}
-
-private final class ResumeOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var resumed = false
-
-    func claim() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !resumed else { return false }
-        resumed = true
-        return true
     }
 }

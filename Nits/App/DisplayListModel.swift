@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import NitsCore
 import NitsPlatform
@@ -10,6 +11,7 @@ final class DisplayListModel {
     let memory: DisplayMemoryManager
     let builtInDisplay: BuiltInDisplayController
     private var monitor: DisplayConfigurationMonitor?
+    private var wakeObserver: NSObjectProtocol?
 
     init(
         memory: DisplayMemoryManager = DisplayMemoryManager(),
@@ -20,6 +22,11 @@ final class DisplayListModel {
         resolution = ResolutionModel()
         resolution.onDisplaysChanged = { [weak self] in
             self?.refresh()
+        }
+        resolution.onUserModeApplied = { [weak self] display in
+            guard let self, self.memory.isRemembering(display.identity) else { return }
+            // The callback runs after `refresh()`, so the snapshot sees the new mode.
+            self.memory.saveCurrentMode(for: display.identity, userInitiated: true)
         }
     }
 
@@ -40,15 +47,34 @@ final class DisplayListModel {
                 DisplayAPI.snapshot().contains { $0.isActive && !$0.modes.isEmpty }
             }
         ) { [weak self] in
-            guard let self else { return }
-            self.refresh()
-            self.handleConfigurationChange()
+            self?.handleConfigurationChange()
         }
+        observeWake()
     }
 
     func stop() {
         builtInDisplay.stop()
         monitor = nil
+        memory.stop()
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
+    }
+
+    /// Reconfiguration callbacks do not fire for every wake, and hidden HiDPI
+    /// modes are often dropped by macOS across sleep. Run the same restore path.
+    private func observeWake() {
+        guard wakeObserver == nil else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleConfigurationChange()
+            }
+        }
     }
 
     func prepareForTermination() {
@@ -63,7 +89,11 @@ final class DisplayListModel {
     private func handleConfigurationChange() {
         Task { [weak self] in
             guard let self else { return }
+            self.refresh()
             await self.memory.handleConfigurationChange()
+            // The restore transaction suppresses its own callbacks; refresh so the
+            // panel shows the mode the memory manager just applied.
+            self.refresh()
             self.builtInDisplay.evaluate()
         }
     }
