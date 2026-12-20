@@ -24,6 +24,7 @@ public final class DisplayMemoryManager {
     private let arrangementKey = "Nits.memory.rememberArrangement"
     private var rememberingKeys: Set<String>
     private var suppressedUntil: Date?
+    private var applyTask: Task<Void, Never>?
 
     public init(
         store: DisplayMemoryStore = DisplayMemoryStore(),
@@ -46,7 +47,13 @@ public final class DisplayMemoryManager {
 
     public func start() {
         reloadSavedModes()
-        Task { await applySavedModes() }
+        applyTask?.cancel()
+        applyTask = Task { await applySavedModes() }
+    }
+
+    public func stop() {
+        applyTask?.cancel()
+        applyTask = nil
     }
 
     public func reloadSavedModes() {
@@ -179,8 +186,37 @@ public final class DisplayMemoryManager {
         switch result {
         case .success:
             lastError = nil
+            syncSavedModes(after: changes)
         case .failure(let error):
             lastError = error.localizedDescription
+        }
+    }
+
+    /// Re-points saved records at the mode that actually landed. Re-enumeration
+    /// renumbers mode IDs, so a restore otherwise leaves the stored ID stale.
+    /// Only records whose current mode already satisfies the target are updated;
+    /// a timed-out or rejected change keeps the user's saved preference.
+    private func syncSavedModes(after changes: [DisplayModeChange]) {
+        let modeChanges = changes.filter { $0.mode != nil }
+        guard !modeChanges.isEmpty else { return }
+        let displays = DisplayAPI.snapshot()
+        for change in modeChanges {
+            guard let target = change.mode,
+                  let display = displays.first(where: { $0.displayID == change.displayID }),
+                  let current = display.currentMode,
+                  !ModeMatcher.shouldApply(current: current, target: target)
+            else { continue }
+            let saved = SavedDisplayMode(mode: current)
+            guard savedModes[display.identity.persistenceKey] != saved else { continue }
+            savedModes[display.identity.persistenceKey] = saved
+            do {
+                try store.update { document in
+                    document.recordMode(saved, for: display.identity)
+                }
+                lastError = nil
+            } catch {
+                lastError = error.localizedDescription
+            }
         }
     }
 

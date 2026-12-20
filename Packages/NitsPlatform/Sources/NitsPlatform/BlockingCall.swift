@@ -27,7 +27,7 @@ enum BlockingCall {
 }
 
 /// Hands the continuation to whichever closure gets there first.
-private final class ResumeOnce: @unchecked Sendable {
+final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var resumed = false
 

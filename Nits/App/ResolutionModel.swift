@@ -9,6 +9,12 @@ import Observation
 @Observable
 final class ResolutionModel {
     @ObservationIgnored var onDisplaysChanged: @MainActor () -> Void = {}
+    /// Called after a successful user mode change, once the display list has been
+    /// refreshed, so display memory can snapshot the newly applied mode.
+    @ObservationIgnored var onUserModeApplied: @MainActor (ConnectedDisplay) -> Void = { _ in }
+    /// Wired by the composition root so mode transactions can park DDC/I2C.
+    @ObservationIgnored var ddcQuiesce: (@MainActor () async -> Void)?
+    @ObservationIgnored var ddcResume: (@MainActor () -> Void)?
 
     private(set) var busyDisplayID: CGDirectDisplayID?
     private(set) var statusMessage: String?
@@ -17,6 +23,11 @@ final class ResolutionModel {
     private(set) var actionGeneration = 0
 
     private let hidpi = HiDPIService()
+
+    init() {
+        hidpi.ddcQuiesce = { [weak self] in await self?.ddcQuiesce?() }
+        hidpi.ddcResume = { [weak self] in self?.ddcResume?() }
+    }
 
     var isBusy: Bool { busyDisplayID != nil }
 
@@ -32,6 +43,9 @@ final class ResolutionModel {
                 "\(display.name) is now using \(mode.resolutionLabel)\(mode.refreshLabel.map { " at \($0)" } ?? "")."
             }
         )
+        if case .success = result {
+            onUserModeApplied(display)
+        }
     }
 
     func applyHiddenHiDPI(for display: ConnectedDisplay) async {
@@ -54,6 +68,9 @@ final class ResolutionModel {
                 "\(display.name) is now using \(hidden.resolutionLabel)."
             }
         )
+        if case .success = result {
+            onUserModeApplied(display)
+        }
     }
 
     func installStandardOverride(
