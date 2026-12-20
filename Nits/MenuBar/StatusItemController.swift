@@ -7,6 +7,7 @@ final class StatusItemController: NSObject {
     private let panel: MenuBarPanel
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
+    private var escapeMonitor: Any?
 
     init(model: DisplayListModel, brightness: BrightnessManager) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -19,7 +20,12 @@ final class StatusItemController: NSObject {
             button.image = image
             button.target = self
             button.action = #selector(togglePanel(_:))
+            button.toolTip = "Nits"
+            button.setAccessibilityLabel("Nits")
+            button.setAccessibilityHelp("Open the Nits display panel")
         }
+
+        panel.onDismiss = { [weak self] in self?.hidePanel() }
 
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown]
@@ -41,7 +47,7 @@ final class StatusItemController: NSObject {
     private func showPanel() {
         guard let button = statusItem.button, let buttonWindow = button.window else { return }
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        panel.positionBelow(buttonRect: buttonRect)
+        panel.positionBelow(buttonRect: buttonRect, screen: buttonWindow.screen)
         panel.orderFrontRegardless()
         panel.makeKey()
 
@@ -49,10 +55,20 @@ final class StatusItemController: NSObject {
             matching: [.leftMouseDown, .rightMouseDown]
         ) { [weak self] event in
             guard let self else { return event }
-            if !self.panel.frame.contains(NSEvent.mouseLocation) {
-                self.hidePanel()
+            let location = NSEvent.mouseLocation
+            // Let clicks in the panel and on the status item through: the status
+            // item's own action performs the toggle and must not race the monitor.
+            if self.panel.frame.contains(location) || self.statusItemContains(location) {
+                return event
             }
+            self.hidePanel()
             return event
+        }
+
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+            guard let self, event.keyCode == 53 else { return event }
+            self.hidePanel()
+            return nil
         }
     }
 
@@ -62,5 +78,15 @@ final class StatusItemController: NSObject {
             NSEvent.removeMonitor(localClickMonitor)
             self.localClickMonitor = nil
         }
+        if let escapeMonitor {
+            NSEvent.removeMonitor(escapeMonitor)
+            self.escapeMonitor = nil
+        }
+    }
+
+    private func statusItemContains(_ location: NSPoint) -> Bool {
+        guard let button = statusItem.button, let window = button.window else { return false }
+        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        return rect.contains(location)
     }
 }

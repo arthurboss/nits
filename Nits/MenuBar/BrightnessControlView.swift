@@ -1,3 +1,4 @@
+import Foundation
 import NitsCore
 import NitsPlatform
 import SwiftUI
@@ -12,18 +13,28 @@ struct BrightnessControlView: View {
 
     var body: some View {
         if let state = manager.state(for: displayID) {
-            VStack(alignment: .leading, spacing: compact ? 5 : 8) {
-                header(state)
-                slider(state)
-                actions(state)
-                routeNote(state)
-            }
-            .padding(compact ? 8 : 12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            content(state)
         } else {
-            Text("Brightness unavailable")
+            Label("Brightness unavailable", systemImage: "sun.max.slash")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ state: DisplayBrightnessState) -> some View {
+        let stack = VStack(alignment: .leading, spacing: compact ? 5 : 8) {
+            header(state)
+            slider(state)
+            actions(state)
+            routeNote(state)
+        }
+        if compact {
+            stack
+        } else {
+            stack
+                .padding(12)
+                .rowSurface(cornerRadius: 10)
         }
     }
 
@@ -37,6 +48,7 @@ struct BrightnessControlView: View {
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
                 .animation(.snappy(duration: 0.15), value: state.percentage)
+                .accessibilityLabel("Brightness \(state.percentage) percent")
         }
     }
 
@@ -50,6 +62,7 @@ struct BrightnessControlView: View {
                 .disabled(!state.canAdjust)
                 .accessibilityLabel("Brightness for \(state.name)")
                 .accessibilityValue("\(state.percentage) percent")
+                .help("Drag to dim. The bottom of the slider is black (the backlight stays on).")
             Image(systemName: "sun.max.fill")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
@@ -70,7 +83,11 @@ struct BrightnessControlView: View {
                 Button {
                     Task { await manager.setPanelOff(!state.isPanelOff, for: displayID) }
                 } label: {
-                    Label(state.isPanelOff ? "Panel On" : "Panel Off", systemImage: "power")
+                    if state.isPanelOff {
+                        Label("Panel On", systemImage: "power")
+                    } else {
+                        Label("Panel Off", systemImage: "power")
+                    }
                 }
                 .help("Ask the monitor to switch its panel off over DDC")
             }
@@ -103,15 +120,15 @@ struct BrightnessControlView: View {
     private func routeDescription(_ state: DisplayBrightnessState) -> String {
         switch state.route {
         case .displayServices:
-            return "Native panel brightness over DisplayServices."
+            return String(localized: "Native panel brightness over DisplayServices.")
         case .ddc:
-            return "Hardware brightness over DDC/CI. Blackout only dims the image."
+            return String(localized: "Hardware brightness over DDC/CI. Blackout only dims the image.")
         case .gamma:
-            return "Software dimming only. At 0 the image is black, the backlight stays on."
+            return String(localized: "Software dimming only. At 0 the image is black, the backlight stays on.")
         case .overlay:
-            return "Dimming overlay: this display ignores gamma tables."
+            return String(localized: "Dimming overlay: this display ignores gamma tables.")
         case .unsupported:
-            return "No brightness route is available for this display."
+            return String(localized: "No brightness route is available for this display.")
         }
     }
 

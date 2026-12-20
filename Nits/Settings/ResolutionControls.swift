@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import NitsCore
 import NitsPlatform
@@ -40,7 +41,7 @@ struct ModeGroup: Identifiable, Hashable {
     }
 
     func refreshLabel(_ refresh: Double) -> String {
-        if refresh <= 0 { return "Default" }
+        if refresh <= 0 { return String(localized: "Default") }
         return modes.first(where: { $0.refreshRate == refresh })?.refreshLabel ?? "\(refresh) Hz"
     }
 
@@ -106,44 +107,50 @@ private struct ModeSelectionControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Resolution")
-                    .frame(width: 92, alignment: .leading)
-                Picker("Resolution", selection: $selectedGroupID) {
-                    ForEach(groups) { group in
-                        Text(group.label).tag(Optional(group.id))
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .accessibilityLabel("Resolution")
-            }
-
-            if let group = selectedGroup, group.refreshValues.count > 1 {
+            if groups.isEmpty {
+                Label("This display reports no usable modes.", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            } else {
                 HStack {
-                    Text("Refresh rate")
+                    Text("Resolution")
                         .frame(width: 92, alignment: .leading)
-                    Picker("Refresh rate", selection: $selectedRefresh) {
-                        ForEach(group.refreshValues, id: \.self) { refresh in
-                            Text(group.refreshLabel(refresh)).tag(Optional(refresh))
+                    Picker("Resolution", selection: $selectedGroupID) {
+                        ForEach(groups) { group in
+                            Text(group.label).tag(Optional(group.id))
                         }
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .accessibilityLabel("Refresh rate")
+                    .accessibilityLabel("Resolution")
+                }
+
+                if let group = selectedGroup, group.refreshValues.count > 1 {
+                    HStack {
+                        Text("Refresh rate")
+                            .frame(width: 92, alignment: .leading)
+                        Picker("Refresh rate", selection: $selectedRefresh) {
+                            ForEach(group.refreshValues, id: \.self) { refresh in
+                                Text(group.refreshLabel(refresh)).tag(Optional(refresh))
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .accessibilityLabel("Refresh rate")
+                    }
                 }
             }
 
             HStack {
-                Text(currentSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                currentLine
                 Spacer()
                 Button("Apply") {
                     guard let matchedMode else { return }
                     Task { await model.resolution.apply(matchedMode, to: display) }
                 }
                 .disabled(!canApply)
+                .help("Apply the selected resolution and refresh rate")
+                .accessibilityLabel("Apply resolution")
             }
         }
         .task { syncSelection() }
@@ -155,10 +162,24 @@ private struct ModeSelectionControls: View {
         }
     }
 
-    private var currentSummary: String {
-        guard let current = display.currentMode else { return "Current mode unavailable" }
-        let refresh = current.refreshLabel.map { " · \($0)" } ?? ""
-        return "Current: \(current.resolutionLabel)\(refresh)"
+    @ViewBuilder
+    private var currentLine: some View {
+        if let current = display.currentMode {
+            HStack(spacing: 4) {
+                Text("Current:")
+                Text(current.resolutionLabel)
+                if let refresh = current.refreshLabel {
+                    Text("·")
+                    Text(refresh)
+                }
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+        } else {
+            Label("Current mode unavailable", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
     }
 
     private func syncSelection() {
@@ -217,6 +238,7 @@ private struct HiDPIControls: View {
                 )
             )
             .disabled(model.resolution.isBusy || isForeign)
+            .help("Write a display override so macOS keeps offering HiDPI modes after a reconnect.")
 
             Text("Applies to every display with vendor \(display.identity.vendor) and product \(display.identity.model). Requires one administrator authorization; the display blinks for about a second while macOS re-enumerates.")
                 .font(.caption)
@@ -242,6 +264,7 @@ private struct HiDPIControls: View {
                     Task { await model.resolution.applyHiddenHiDPI(for: display) }
                 }
                 .disabled(model.resolution.isBusy)
+                .help("Apply the already-available hidden HiDPI mode without administrator access")
                 Text("A hidden \(hiddenMode.resolutionLabel) mode is already available; applying it does not need administrator access.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -304,6 +327,7 @@ private struct CustomResolutionEditor: View {
                     }
                 }
                 .frame(maxWidth: 190)
+                .help("Size of each scale-resolutions entry; 12-byte is the most common")
             }
 
             TextField("Display product name", text: $productName)
@@ -324,11 +348,13 @@ private struct CustomResolutionEditor: View {
                 }
                 .disabled(model.resolution.isBusy || rows.isEmpty)
                 .buttonStyle(.borderedProminent)
+                .help("Write the override with a one-time administrator prompt")
 
                 Button("Revert Override", role: .destructive) {
                     Task { await model.resolution.removeOverride(for: display) }
                 }
                 .disabled(model.resolution.isBusy || !isManaged)
+                .help("Remove the override Nits wrote for this display model")
             }
 
             Text("Sizes are logical points; the override stores 2× backing pixels. It applies to every display with this vendor and product model.")
@@ -379,15 +405,34 @@ struct ResolutionStatusView: View {
 
     var body: some View {
         if let error = model.resolution.errorMessage {
-            Label(error, systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.red)
-                .textSelection(.enabled)
+            messageRow(error, systemImage: "exclamationmark.triangle", tint: .red)
         } else if let status = model.resolution.statusMessage {
-            Label(status, systemImage: "checkmark.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            messageRow(status, systemImage: "checkmark.circle", tint: .secondary)
+        }
+    }
+
+    private func messageRow(_ message: String, systemImage: String, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Label {
+                Text(verbatim: message)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: systemImage)
+            }
+            .foregroundStyle(tint)
+            .font(.caption)
+            .textSelection(.enabled)
+
+            Spacer(minLength: 4)
+
+            Button {
+                model.resolution.clearMessages()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Dismiss message")
         }
     }
 }

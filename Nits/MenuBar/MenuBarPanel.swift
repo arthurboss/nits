@@ -4,7 +4,9 @@ import SwiftUI
 
 @MainActor
 final class MenuBarPanel: NSPanel {
-    static let panelSize = NSSize(width: 340, height: 560)
+    static let panelSize = NSSize(width: 380, height: 600)
+
+    var onDismiss: (() -> Void)?
 
     init(model: DisplayListModel, brightness: BrightnessManager) {
         super.init(
@@ -27,7 +29,11 @@ final class MenuBarPanel: NSPanel {
         hasShadow = true
 
         contentViewController = NSHostingController(
-            rootView: MenuBarPanelView(model: model, brightness: brightness)
+            rootView: MenuBarPanelView(
+                model: model,
+                brightness: brightness,
+                closePanel: { [weak self] in self?.dismissPanel() }
+            )
         )
         setContentSize(Self.panelSize)
     }
@@ -35,10 +41,24 @@ final class MenuBarPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    func positionBelow(buttonRect: NSRect) {
+    override func cancelOperation(_ sender: Any?) {
+        dismissPanel()
+    }
+
+    func dismissPanel() {
+        orderOut(nil)
+        onDismiss?()
+    }
+
+    /// Places the panel under the status item, kept inside the screen's visible
+    /// frame so it never hangs off an edge on small or multi-display setups.
+    func positionBelow(buttonRect: NSRect, screen: NSScreen?) {
         let size = Self.panelSize
-        let x = buttonRect.midX - size.width / 2
-        let y = buttonRect.minY - size.height - 6
+        let visible = (screen ?? NSScreen.main)?.visibleFrame ?? buttonRect
+        let margin: CGFloat = 8
+        let maxX = visible.maxX - size.width - margin
+        let x = min(max(buttonRect.midX - size.width / 2, visible.minX + margin), maxX)
+        let y = max(buttonRect.minY - size.height - 6, visible.minY + margin)
         setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
     }
 }

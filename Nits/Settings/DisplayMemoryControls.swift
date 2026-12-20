@@ -15,6 +15,7 @@ struct DisplayMemoryControls: View {
                     set: { manager.setRemembering($0, for: display.identity) }
                 )
             )
+            .help("Reapply the current resolution, refresh rate, and HiDPI choice when this display reconnects.")
 
             if manager.ambiguousKeys.contains(display.identity.persistenceKey) {
                 Label(
@@ -24,9 +25,7 @@ struct DisplayMemoryControls: View {
                 .font(.caption)
                 .foregroundStyle(.orange)
             } else if let saved = manager.savedMode(for: display.identity) {
-                Text(savedModeDescription(saved))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                savedModeLabel(saved)
             } else {
                 Text("No saved mode yet.")
                     .font(.caption)
@@ -36,9 +35,17 @@ struct DisplayMemoryControls: View {
         .padding(.vertical, 2)
     }
 
-    private func savedModeDescription(_ saved: SavedDisplayMode) -> String {
-        let refresh = saved.refreshLabel.map { " · \($0)" } ?? ""
-        return "Saved: \(saved.resolutionLabel)\(refresh)"
+    @ViewBuilder
+    private func savedModeLabel(_ saved: SavedDisplayMode) -> some View {
+        if let refresh = saved.refreshLabel {
+            Text("Saved: \(saved.resolutionLabel) · \(refresh)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Text("Saved: \(saved.resolutionLabel)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -54,6 +61,8 @@ struct RememberArrangementControl: View {
                     set: { manager.setRememberArrangement($0) }
                 )
             )
+            .help("Restore each display's position when the same set of displays reconnects.")
+
             Text("Restores each display's position when the same set of displays reconnects.")
                 .font(.caption)
                 .foregroundStyle(.secondary)

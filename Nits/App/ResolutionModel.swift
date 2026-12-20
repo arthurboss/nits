@@ -38,11 +38,13 @@ final class ResolutionModel {
             to: display.displayID,
             scope: .permanently
         )
-        finish(
-            result: result.map {
-                "\(display.name) is now using \(mode.resolutionLabel)\(mode.refreshLabel.map { " at \($0)" } ?? "")."
-            }
-        )
+        let message: String
+        if let refresh = mode.refreshLabel {
+            message = String(localized: "\(display.name) is now using \(mode.resolutionLabel) at \(refresh).")
+        } else {
+            message = String(localized: "\(display.name) is now using \(mode.resolutionLabel).")
+        }
+        finish(result: result.map { _ in message })
         if case .success = result {
             onUserModeApplied(display)
         }
@@ -50,24 +52,21 @@ final class ResolutionModel {
 
     func applyHiddenHiDPI(for display: ConnectedDisplay) async {
         guard let current = display.currentMode else {
-            errorMessage = "The display does not report a current mode."
+            errorMessage = String(localized: "The display does not report a current mode.")
             return
         }
         guard !current.isHiDPI else {
-            errorMessage = "The display is already using a HiDPI mode."
+            errorMessage = String(localized: "The display is already using a HiDPI mode.")
             return
         }
         guard let hidden = hidpi.hiddenMode(matching: current, among: display.hiddenHiDPIModes) else {
-            errorMessage = "No hidden HiDPI mode is available at \(current.resolutionLabel)."
+            errorMessage = String(localized: "No hidden HiDPI mode is available at \(current.resolutionLabel).")
             return
         }
         guard beginAction(for: display) else { return }
         let result = await hidpi.applyHiddenHiDPIMode(hidden, to: display.displayID)
-        finish(
-            result: result.map {
-                "\(display.name) is now using \(hidden.resolutionLabel)."
-            }
-        )
+        let message = String(localized: "\(display.name) is now using \(hidden.resolutionLabel).")
+        finish(result: result.map { _ in message })
         if case .success = result {
             onUserModeApplied(display)
         }
@@ -78,7 +77,7 @@ final class ResolutionModel {
         format: ScaleResolutionFormat = .standard12
     ) async {
         guard let native = nativeLogicalSize(for: display) else {
-            errorMessage = "Could not determine the display's native resolution."
+            errorMessage = String(localized: "Could not determine the display's native resolution.")
             return
         }
         let plan = HiDPIOverridePlan.standard(
@@ -99,7 +98,7 @@ final class ResolutionModel {
         productName: String?
     ) async {
         guard !logicalSizes.isEmpty else {
-            errorMessage = "Add at least one custom resolution."
+            errorMessage = String(localized: "Add at least one custom resolution.")
             return
         }
         let plan = HiDPIOverridePlan(
@@ -114,17 +113,14 @@ final class ResolutionModel {
 
     func removeOverride(for display: ConnectedDisplay) async {
         guard beginAction(for: display) else { return }
-        statusMessage = "Waiting for administrator authorization…"
+        statusMessage = String(localized: "Waiting for administrator authorization…")
         let result = await hidpi.removeOverride(for: display)
         finish(
-            result: result.map { outcome in
-                var message = "Removed the HiDPI override for this display model."
+            result: result.map { outcome -> String in
                 if outcome.needsReconnect {
-                    message += " Disconnect and reconnect the display, or reboot, to finish reverting."
-                } else {
-                    message += " macOS re-enumerated its modes."
+                    return String(localized: "Removed the HiDPI override for this display model. Disconnect and reconnect the display, or reboot, to finish reverting.")
                 }
-                return message
+                return String(localized: "Removed the HiDPI override for this display model. macOS re-enumerated its modes.")
             }
         )
     }
@@ -153,15 +149,15 @@ final class ResolutionModel {
 
     private func install(_ plan: HiDPIOverridePlan, for display: ConnectedDisplay) async {
         guard beginAction(for: display) else { return }
-        statusMessage = "Waiting for administrator authorization…"
+        statusMessage = String(localized: "Waiting for administrator authorization…")
         let result = await hidpi.install(plan, for: display.displayID)
         finish(
-            result: result.map { outcome in
-                var message = "Wrote the HiDPI override for vendor \(display.identity.vendor) product \(display.identity.model). Modes: \(outcome.modeCountBefore) → \(outcome.modeCountAfter)."
+            result: result.map { outcome -> String in
+                let summary = String(localized: "Wrote the HiDPI override for vendor \(display.identity.vendor) product \(display.identity.model). Modes: \(outcome.modeCountBefore) to \(outcome.modeCountAfter).")
                 if outcome.needsReconnect {
-                    message += " Disconnect and reconnect the display, or reboot, to apply it."
+                    return summary + " " + String(localized: "Disconnect and reconnect the display, or reboot, to apply it.")
                 }
-                return message
+                return summary
             }
         )
     }
