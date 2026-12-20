@@ -14,5 +14,6 @@ struct SettingsView: View {
             }
         }
         .frame(width: 720, height: 740)
+        .background(SettingsWindowConfigurator())
     }
 }

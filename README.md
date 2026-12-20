@@ -14,6 +14,7 @@ Nits is MIT licensed and built for macOS 26 or later on Apple Silicon. It is dis
 - **Display memory.** Remember the resolution, refresh rate, HiDPI choice, and optionally the arrangement for each display. Nits reapplies them when a display reconnects, after sleep, and after a reboot.
 - **Built-in display off.** Turn off the MacBook panel while an external display is connected and the lid is open. Safety rules prevent disabling the last display, and Nits restores the built-in display when the external disconnects or the app quits.
 - **Menu bar first.** Nits lives in the menu bar, respects Reduce Transparency and Increase Contrast, and can launch at login.
+- **One instance.** Launching Nits again brings the running menu bar app forward instead of starting a second copy.
 
 <!--
 Screenshots are not committed yet. Intended layout:

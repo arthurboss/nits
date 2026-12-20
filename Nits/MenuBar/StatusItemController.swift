@@ -44,7 +44,17 @@ final class StatusItemController: NSObject {
         }
     }
 
-    private func showPanel() {
+    func showPanel() {
+        guard !panel.isVisible else { return }
+        // The status item stays clickable while the app is hidden, but the
+        // panel lives in a hidden app's window list. Unhide so showing works.
+        NSApp.unhide(nil)
+        // An accessory app still has no Dock tile when active. Activating is
+        // what lets the nonactivating panel become key so Escape reaches it.
+        if !NSApp.isActive {
+            NSApp.activate()
+        }
+
         guard let button = statusItem.button, let buttonWindow = button.window else { return }
         let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         panel.positionBelow(buttonRect: buttonRect, screen: buttonWindow.screen)
