@@ -167,8 +167,8 @@ public final class DDCService: @unchecked Sendable {
                 vendor: CGDisplayVendorNumber(displayID),
                 model: CGDisplayModelNumber(displayID),
                 serial: CGDisplaySerialNumber(displayID),
-                serialString: Self.serialString(for: displayID),
-                location: Self.channelLocation(for: displayID)
+                serialString: CoreDisplayInfo.serialString(for: displayID),
+                location: CoreDisplayInfo.location(for: displayID)
             )
         }
         let matches = DDCChannelMatcher.match(
@@ -324,36 +324,5 @@ public final class DDCService: @unchecked Sendable {
             0
         )?.takeRetainedValue() else { return nil }
         return value as? String
-    }
-
-    private static let coreDisplayInfo:
-        (@convention(c) (CGDirectDisplayID) -> Unmanaged<CFDictionary>?)? = {
-            guard let handle = dlopen(
-                "/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay",
-                RTLD_LAZY
-            ), let symbol = dlsym(handle, "CoreDisplay_DisplayCreateInfoDictionary") else {
-                return nil
-            }
-            return unsafeBitCast(
-                symbol,
-                to: (@convention(c) (CGDirectDisplayID) -> Unmanaged<CFDictionary>?).self
-            )
-        }()
-
-    private static func displayInfo(_ displayID: CGDirectDisplayID) -> NSDictionary? {
-        coreDisplayInfo?(displayID)?.takeRetainedValue() as NSDictionary?
-    }
-
-    private static func serialString(for displayID: CGDirectDisplayID) -> String? {
-        guard let info = displayInfo(displayID) else { return nil }
-        for key in ["kDisplaySerialString", "DisplaySerialString"] {
-            if let value = info[key] as? String, !value.isEmpty { return value }
-        }
-        return nil
-    }
-
-    private static func channelLocation(for displayID: CGDirectDisplayID) -> String? {
-        guard let info = displayInfo(displayID) else { return nil }
-        return info["kIODisplayLocationKey"] as? String ?? info["IODisplayLocation"] as? String
     }
 }
