@@ -4,7 +4,7 @@ This directory is reserved for screenshots used by the README and the feature gu
 
 ## Shot list
 
-Add these files when the Phase 5 UI pass is ready:
+Add these files when screenshots are captured:
 
 | File | Contents |
 | --- | --- |

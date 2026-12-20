@@ -23,7 +23,7 @@ Nits never claims a measured 0 nits for blackout, because the backlight remains 
 ## How each display type is handled
 
 - **Built-in and Apple displays.** Nits uses the private DisplayServices framework to read and write brightness. This is the same service System Settings uses, so the brightness keys and Nits stay in sync.
-- **External displays with DDC/CI.** Nits finds the display's AV service, matches it to the display by EDID vendor, model, and serial number, and writes VCP `0x10` (brightness) over I2C. It retries failed writes and reads back the result where the monitor allows it.
+- **External displays with DDC/CI.** Nits finds the display's AV service, matches it to the display by EDID vendor, model, and serial number, verifies that the channel answers a VCP `0x10` brightness read, and writes brightness over I2C. It retries failed writes and reads back the result where the monitor allows it. If the channel does not answer, Nits routes the display to software gamma dimming instead of claiming hardware control.
 - **DisplayLink, AirPlay, Sidecar, and virtual displays.** These ignore gamma in some configurations. Nits uses a click-through black overlay window on the affected screen instead.
 - **Displays with no controllable brightness.** Software dimming still works, unless the compositor ignores gamma on that path.
 

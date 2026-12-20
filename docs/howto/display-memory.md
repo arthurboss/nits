@@ -13,6 +13,8 @@ For each display identity:
 
 Brightness is stored separately and restored through the same reconnect path.
 
+Remembering is opt-in per display: turn on **Remember this display's mode** in Settings > Displays. While it is on, a successful resolution, refresh-rate, or HiDPI change made in Nits updates the saved mode.
+
 A setting is saved only after a successful user-initiated change. Nits does not save a mode that failed to commit, and it does not record changes that macOS made on its own.
 
 ## When settings are restored
@@ -30,7 +32,7 @@ The same flow runs after sleep and after a reboot, when the display is already c
 
 Apple Silicon can assign a new CoreGraphics UUID to a display when it moves between display engines, and identical monitors can swap identifiers. Nits therefore does not rely on the UUID alone. It resolves identity in this order:
 
-1. Panel serial string, vendor, and model.
+1. Panel serial string, vendor, and model. When the panel exposes no serial string, Nits uses the panel's EDID UUID as the stable identifier.
 2. CoreGraphics display UUID.
 3. Vendor, model, serial, and unit number or location.
 
@@ -53,7 +55,7 @@ The file is schema-versioned and written atomically. It contains identity finger
 
 ## If a display is not restored
 
-1. Confirm the display is checked as remembered in the Nits panel.
+1. Confirm **Remember this display's mode** is on for the display in Settings > Displays.
 2. Check whether another connected display has the same vendor, model, and serial. Identical monitors are intentionally not guessed.
 3. Reapply the mode manually once. That creates a fresh saved entry.
 4. If the saved mode no longer exists on the monitor, choose a currently available mode and save it.

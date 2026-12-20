@@ -4,7 +4,7 @@ Nits is a free, open-source menu bar app that gives you control over the display
 
 Nits is MIT licensed and built for macOS 26 or later on Apple Silicon. It is distributed directly through GitHub Releases, without an Apple Developer ID or notarization.
 
-> **Status:** Nits is in active development. The five core features are being implemented in phases. Release tags mark builds that are ready to try, and interfaces may change before 1.0.
+> **Status:** 0.1.0. All five core features are implemented: resolutions and refresh rates, brightness to black, HiDPI, display memory, and turning off the built-in display. Core paths are verified on macOS 26 with Apple Silicon built-in and external displays; features that depend on monitor DDC support or the one-time HiDPI administrator write depend on the hardware and are documented in the feature guides. Interfaces may still change before 1.0.
 
 ## Features
 
@@ -16,7 +16,7 @@ Nits is MIT licensed and built for macOS 26 or later on Apple Silicon. It is dis
 - **Menu bar first.** Nits lives in the menu bar, respects Reduce Transparency and Increase Contrast, and can launch at login.
 
 <!--
-Screenshots will be added when the Phase 5 UI pass lands. Intended layout:
+Screenshots are not committed yet. Intended layout:
 
 | Menu bar panel | Display settings | HiDPI modes |
 | --- | --- | --- |
