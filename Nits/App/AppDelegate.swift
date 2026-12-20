@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         hud?.hide()
         brightness.stop()
+        model.prepareForTermination()
         model.stop()
     }
 }

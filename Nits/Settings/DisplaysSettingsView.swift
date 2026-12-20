@@ -17,8 +17,15 @@ struct DisplaysSettingsView: View {
                 } else {
                     ForEach(model.displays) { display in
                         DisplayDetailView(display: display, brightness: brightness)
+                        DisplayMemoryControls(manager: model.memory, display: display)
                     }
                 }
+            }
+
+            RememberArrangementControl(manager: model.memory)
+
+            if model.builtInDisplay.isSupported {
+                BuiltInDisplayControls(controller: model.builtInDisplay)
             }
         }
         .formStyle(.grouped)

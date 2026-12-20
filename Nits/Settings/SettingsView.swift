@@ -13,6 +13,6 @@ struct SettingsView: View {
                 AboutView()
             }
         }
-        .frame(width: 680, height: 640)
+        .frame(width: 720, height: 740)
     }
 }

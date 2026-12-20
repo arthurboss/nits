@@ -1,58 +1,82 @@
 import CoreGraphics
 import Darwin
 import Foundation
+import os
 
-/// Physical display enable/disable through SkyLight.
+/// Runtime-resolved SkyLight calls that enable or disable a physical display.
 ///
-/// On Apple Silicon this is a real disconnect: a disabled display drops out of
-/// `CGGetOnlineDisplayList`. `SLSGetDisplayList` still lists it, which is how a
-/// later phase re-finds a display to reconnect. Both calls run inside a
-/// `CGBeginDisplayConfiguration` transaction; the config token, not a
-/// connection ID, is the first argument.
-public enum SkyLightDisplayEnabled {
-    public static var isAvailable: Bool {
-        setEnabledFunction != nil
+/// These symbols are private: on Apple Silicon `SLSConfigureDisplayEnabled` performs
+/// a real disconnect (the display leaves `CGGetOnlineDisplayList`), while
+/// `SLSGetDisplayList` keeps listing it so it can be found again. Every call is
+/// capability-checked; a missing symbol degrades to `CGError.failure` instead of
+/// crashing.
+public final class SkyLightDisplayEnabled: @unchecked Sendable {
+    public typealias ConfigureEnabledFunction =
+        @convention(c) (CGDisplayConfigRef, CGDirectDisplayID, Bool) -> CGError
+    public typealias GetDisplayListFunction =
+        @convention(c) (UInt32, UnsafeMutablePointer<CGDirectDisplayID>?, UnsafeMutablePointer<UInt32>?) -> CGError
+
+    public static let shared = SkyLightDisplayEnabled()
+
+    private static let frameworkPath =
+        "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
+
+    private let configureEnabledFunction: ConfigureEnabledFunction?
+    private let getDisplayListFunction: GetDisplayListFunction?
+    public let isAvailable: Bool
+
+    private init() {
+        // Keep the handles open for the process lifetime; the function pointers are
+        // only valid while the images are loaded.
+        let skyLightHandle = dlopen(Self.frameworkPath, RTLD_LAZY | RTLD_LOCAL)
+        let globalHandle = dlopen(nil, RTLD_LAZY)
+
+        func resolve(_ name: String) -> UnsafeMutableRawPointer? {
+            if let skyLightHandle, let symbol = dlsym(skyLightHandle, name) {
+                return symbol
+            }
+            if let globalHandle, let symbol = dlsym(globalHandle, name) {
+                return symbol
+            }
+            return nil
+        }
+
+        configureEnabledFunction = resolve("SLSConfigureDisplayEnabled").map {
+            unsafeBitCast($0, to: ConfigureEnabledFunction.self)
+        }
+        getDisplayListFunction = resolve("SLSGetDisplayList").map {
+            unsafeBitCast($0, to: GetDisplayListFunction.self)
+        }
+        isAvailable = configureEnabledFunction != nil && getDisplayListFunction != nil
+
+        if !isAvailable {
+            Logger(subsystem: "com.arthurboss.nits", category: "display")
+                .notice("SkyLight display enable symbols unavailable; built-in display toggle disabled")
+        }
     }
 
-    /// Every attached display, including ones disabled through this API.
-    public static func displayList() -> [CGDirectDisplayID] {
-        guard let listFunction else { return [] }
+    /// Must be called inside a `CGBeginDisplayConfiguration` transaction.
+    public func setEnabled(
+        _ enabled: Bool,
+        displayID: CGDirectDisplayID,
+        config: CGDisplayConfigRef
+    ) -> CGError {
+        guard let configureEnabledFunction else { return .failure }
+        return configureEnabledFunction(config, displayID, enabled)
+    }
+
+    /// Every display the WindowServer knows about, including SkyLight-disabled ones
+    /// that `CGGetOnlineDisplayList` omits.
+    public func allDisplayIDs() -> [CGDirectDisplayID] {
+        guard let getDisplayListFunction else { return [] }
         var count: UInt32 = 0
-        guard listFunction(0, nil, &count) == .success, count > 0 else { return [] }
+        guard getDisplayListFunction(0, nil, &count) == .success, count > 0 else {
+            return []
+        }
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard listFunction(count, &ids, &count) == .success else { return [] }
+        guard getDisplayListFunction(count, &ids, &count) == .success else {
+            return []
+        }
         return Array(ids.prefix(Int(count)))
     }
-
-    /// Enables or disables one display inside an existing configuration
-    /// transaction. Returns `nil` when the private symbol is unavailable.
-    public static func setEnabled(
-        _ enabled: Bool,
-        for displayID: CGDirectDisplayID,
-        config: CGDisplayConfigRef
-    ) -> CGError? {
-        setEnabledFunction?(config, displayID, enabled)
-    }
-
-    private typealias SetEnabledFunction = @convention(c) (
-        CGDisplayConfigRef,
-        CGDirectDisplayID,
-        Bool
-    ) -> CGError
-
-    private typealias DisplayListFunction = @convention(c) (
-        UInt32,
-        UnsafeMutablePointer<CGDirectDisplayID>?,
-        UnsafeMutablePointer<UInt32>
-    ) -> CGError
-
-    private static let setEnabledFunction: SetEnabledFunction? = SkyLightLibrary.function([
-        "SLSConfigureDisplayEnabled",
-        "CGSConfigureDisplayEnabled"
-    ])
-
-    private static let listFunction: DisplayListFunction? = SkyLightLibrary.function([
-        "SLSGetDisplayList",
-        "CGSGetDisplayList"
-    ])
 }

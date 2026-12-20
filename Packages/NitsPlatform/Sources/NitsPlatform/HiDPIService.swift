@@ -151,7 +151,7 @@ public final class HiDPIService {
 
     public func canSoftReconnect() -> Bool {
         #if arch(arm64)
-        SkyLightDisplayEnabled.isAvailable && activeDisplayCount() >= 2
+        SkyLightDisplayEnabled.shared.isAvailable && activeDisplayCount() >= 2
         #else
         false
         #endif
@@ -164,7 +164,7 @@ public final class HiDPIService {
     /// because a portable would enter clamshell sleep.
     private func softReconnect(displayID: CGDirectDisplayID) async -> Bool {
         #if arch(arm64)
-        guard SkyLightDisplayEnabled.isAvailable,
+        guard SkyLightDisplayEnabled.shared.isAvailable,
               DisplayAPI.onlineDisplayIDs().contains(displayID),
               activeDisplayCount() >= 2
         else { return false }
@@ -191,11 +191,11 @@ public final class HiDPIService {
 
     private func setEnabled(_ enabled: Bool, displayID: CGDirectDisplayID) async -> Bool {
         let outcome = await CGTransaction.run(scope: .permanently) { configuration in
-            SkyLightDisplayEnabled.setEnabled(
+            SkyLightDisplayEnabled.shared.setEnabled(
                 enabled,
-                for: displayID,
+                displayID: displayID,
                 config: configuration
-            ) ?? CGError.failure
+            )
         }
         return outcome == .success
     }
