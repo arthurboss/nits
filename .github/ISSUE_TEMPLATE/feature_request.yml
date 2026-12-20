@@ -1,0 +1,71 @@
+name: Feature request
+description: Suggest a feature or a behavior change for Nits
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Nits aims to stay small and focused on display control, so describe the problem you are trying to solve as well as the feature you want.
+
+        Check the existing guides first: https://github.com/arthurboss/nits/tree/main/docs/howto
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you unable to do today? Who does it affect?
+      placeholder: On my desk setup I have to ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior you would like. Mention where it belongs in the UI.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other tools, workarounds, or designs you have tried.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Resolutions and refresh rates
+        - Brightness and DDC
+        - HiDPI
+        - Display memory
+        - Turning off the built-in display
+        - Menu bar and settings UI
+        - Installation, updates, or release process
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and macOS version
+      description: Optional. Mac model, macOS version, and displays involved. Do not include serial numbers.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find this request.
+          required: true
+        - label: This request is within scope for a display utility and does not require a paid service.
+          required: true
