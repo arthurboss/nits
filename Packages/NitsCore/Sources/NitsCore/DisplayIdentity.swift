@@ -37,9 +37,10 @@ public struct DisplayIdentity: Codable, Hashable, Sendable {
     /// Key used to store settings across reconnects.
     ///
     /// Apple Silicon can hand out a different system UUID to identical panels
-    /// depending on which display engine they attach to, so a real panel serial
-    /// wins; the system UUID is the next best fallback; the connection location
-    /// is the last resort.
+    /// depending on which display engine they attach to, so a stable panel
+    /// identifier wins: the manufacturer serial, or the EDID UUID when the panel
+    /// exposes no serial. The system UUID is the next best fallback; the
+    /// connection location is the last resort.
     public var persistenceKey: String {
         if let serial = normalizedSerialString {
             return "serial:\(vendorHex):\(modelHex):\(serial)"

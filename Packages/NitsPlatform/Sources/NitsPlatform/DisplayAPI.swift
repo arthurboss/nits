@@ -112,19 +112,28 @@ public enum DisplayAPI {
     }
 
     public static func identity(for displayID: CGDirectDisplayID, name: String = "") -> DisplayIdentity {
+        let info = CoreDisplayInfo.dictionary(for: displayID)
         let uuid = CGDisplayCreateUUIDFromDisplayID(displayID).map {
             CFUUIDCreateString(nil, $0.takeRetainedValue()) as String
         }
+        let isBuiltin = CGDisplayIsBuiltin(displayID) != 0
+        let location = info.flatMap(CoreDisplayInfo.location(from:))
+        // The built-in panel keeps its stable CoreGraphics UUID. An external
+        // panel without an alphanumeric serial falls back to its EDID UUID,
+        // which comes from the monitor and survives port and display engine
+        // changes; the connection location is the last resort.
+        let serialString = info.flatMap(CoreDisplayInfo.serialString(from:))
+            ?? (isBuiltin ? nil : CoreDisplayInfo.edidUUID(for: displayID) ?? location)
         return DisplayIdentity(
             vendor: CGDisplayVendorNumber(displayID),
             model: CGDisplayModelNumber(displayID),
             serial: CGDisplaySerialNumber(displayID),
-            serialString: nil,
+            serialString: serialString,
             systemUUID: uuid,
             unitNumber: CGDisplayUnitNumber(displayID),
-            location: nil,
+            location: location,
             name: name,
-            isBuiltin: CGDisplayIsBuiltin(displayID) != 0
+            isBuiltin: isBuiltin
         )
     }
 
