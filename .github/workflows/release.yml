@@ -37,7 +37,7 @@ jobs:
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Release tag must look like v1.2.3, got: $TAG" >&2
             exit 1
           fi
@@ -65,7 +65,14 @@ jobs:
 
       - name: Select newest Xcode
         run: |
-          newest="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          set -euo pipefail
+          shopt -s nullglob
+          xcode_apps=(/Applications/Xcode*.app)
+          if [ "${#xcode_apps[@]}" -eq 0 ]; then
+            echo "No Xcode installation found under /Applications." >&2
+            exit 1
+          fi
+          newest="$(printf '%s\n' "${xcode_apps[@]}" | sort -V | tail -1)"
           echo "Using $newest"
           sudo xcode-select -s "$newest/Contents/Developer"
           xcodebuild -version
