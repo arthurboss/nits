@@ -31,11 +31,20 @@ struct MenuBarPanelView: View {
                 ScrollView {
                     VStack(spacing: 8) {
                         ForEach(model.displays) { display in
-                            DisplayRowView(display: display)
+                            DisplayRowView(display: display, model: model)
                         }
                     }
                     .padding(12)
                 }
+            }
+
+            if let message = model.resolution.errorMessage ?? model.resolution.statusMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(model.resolution.errorMessage == nil ? Color.secondary : Color.red)
+                    .lineLimit(3)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
             }
 
             Divider()
@@ -63,6 +72,7 @@ struct MenuBarPanelView: View {
 
 private struct DisplayRowView: View {
     let display: ConnectedDisplay
+    let model: DisplayListModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -104,6 +114,25 @@ private struct DisplayRowView: View {
             }
             .font(.caption)
             .foregroundStyle(.tertiary)
+
+            HStack(spacing: 10) {
+                ResolutionQuickPicker(display: display, model: model)
+                if model.resolution.availableHiddenMode(for: display) != nil {
+                    Button {
+                        Task { await model.resolution.applyHiddenHiDPI(for: display) }
+                    } label: {
+                        Label("HiDPI", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(model.resolution.isBusy)
+                }
+                Spacer()
+                if model.resolution.busyDisplayID == display.displayID {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .font(.caption)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -5,7 +5,15 @@ import NitsPlatform
 @Observable
 final class DisplayListModel {
     private(set) var displays: [ConnectedDisplay] = []
+    let resolution: ResolutionModel
     private var monitor: DisplayConfigurationMonitor?
+
+    init() {
+        resolution = ResolutionModel()
+        resolution.onDisplaysChanged = { [weak self] in
+            self?.refresh()
+        }
+    }
 
     func start() {
         refresh()
