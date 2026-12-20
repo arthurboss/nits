@@ -1,0 +1,58 @@
+# Brightness, blackout, and panel off
+
+Nits controls brightness per display. The slider combines two mechanisms: the display's own brightness control where one exists, and a software dimming layer for the rest of the range. This guide explains what each step does, why "0" is not always the same as "off", and how to recover if a display becomes too dark.
+
+## The combined brightness control
+
+Moving the slider down does two things in order:
+
+1. **Hardware brightness** is lowered first. For the built-in display and Apple displays, Nits uses the system display service. For external monitors it sends DDC/CI commands over the display cable.
+2. **Software dimming** takes over once hardware brightness reaches its minimum. Nits scales the display's gamma table down until it reaches black.
+
+The slider is per display. Each display remembers its own level.
+
+## Blackout versus panel off
+
+These are different states and Nits labels them differently:
+
+- **Blackout (backlight on).** The gamma table is set to zero. SDR content is black, but the backlight still emits light. On an LCD you may still see a glow in a dark room. This works on every display that uses the normal macOS compositor.
+- **Panel off (DDC).** Nits sends DDC power mode `0xD6` to the monitor. The panel enters standby and stops emitting light. Support depends on the monitor, the cable, and the port. Wake-up can take a few seconds.
+
+Nits never claims a measured 0 nits for blackout, because the backlight remains on. If you need true zero emission, use a monitor that supports DDC power, or turn the display off at the hardware.
+
+## How each display type is handled
+
+- **Built-in and Apple displays.** Nits uses the private DisplayServices framework to read and write brightness. This is the same service System Settings uses, so the brightness keys and Nits stay in sync.
+- **External displays with DDC/CI.** Nits finds the display's AV service, matches it to the display by EDID vendor, model, and serial number, and writes VCP `0x10` (brightness) over I2C. It retries failed writes and reads back the result where the monitor allows it.
+- **DisplayLink, AirPlay, Sidecar, and virtual displays.** These ignore gamma in some configurations. Nits uses a click-through black overlay window on the affected screen instead.
+- **Displays with no controllable brightness.** Software dimming still works, unless the compositor ignores gamma on that path.
+
+## DDC notes
+
+DDC/CI is convenient but not guaranteed. Common reasons a monitor does not respond:
+
+- The monitor has DDC/CI disabled in its own menu.
+- The cable or adapter does not pass the I2C side channel. Some USB-C hubs and HDMI adapters block it.
+- The monitor is connected over HDMI on macOS 26, where DDC regressions have been reported.
+- The monitor is in standby or is still waking.
+
+When DDC fails, Nits falls back to software brightness and reports the failure in the interface. A monitor that is black at the hardware level may need its own buttons to come back.
+
+## Auto Brightness, Night Shift, and other tools
+
+- **Auto Brightness.** Manual writes fight the ambient-light adjustment. Turn Auto Brightness off while using Nits, or Nits will warn that its value may be overwritten.
+- **Night Shift and f.lux.** Both rewrite the gamma table. Nits captures a baseline table per display and reapplies its factor on top. If colors look wrong after Night Shift changes, reset the display brightness or relaunch Nits.
+- **Other brightness tools.** Do not run two tools that write the same DDC register or gamma table at the same time. The last writer wins.
+
+## Restoring a display
+
+Nits restores brightness on reconnect and after wake. If a display stays black after a brightness change:
+
+1. Raise brightness with the keyboard brightness keys. This works for the built-in display even when Nits is not focused.
+2. Use the monitor's own buttons or joystick to raise hardware brightness.
+3. Quit Nits. Quitting restores the gamma tables captured at launch and removes any overlay.
+4. If the screen is still dark, see [Troubleshooting and recovery](troubleshooting.md).
+
+## Persistence
+
+Brightness is stored per display identity under `~/Library/Application Support/Nits`. A display that is not remembered still responds to the slider for the current session. Deleting Nits state while the app is closed resets all remembered brightness levels.
