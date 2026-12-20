@@ -12,5 +12,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "NitsPlatform", dependencies: ["NitsCore"]),
+        .testTarget(name: "NitsPlatformTests", dependencies: ["NitsPlatform", "NitsCore"]),
     ]
 )

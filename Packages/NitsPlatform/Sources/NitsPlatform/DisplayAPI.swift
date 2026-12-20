@@ -10,6 +10,8 @@ public struct ConnectedDisplay: Identifiable, Hashable, Sendable {
     public let isActive: Bool
     public let currentMode: ModeDescriptor?
     public let modes: [ModeDescriptor]
+    /// HiDPI modes WindowServer offers that CoreGraphics omits.
+    public let hiddenHiDPIModes: [ModeDescriptor]
 
     public init(
         displayID: CGDirectDisplayID,
@@ -17,7 +19,8 @@ public struct ConnectedDisplay: Identifiable, Hashable, Sendable {
         isMain: Bool,
         isActive: Bool,
         currentMode: ModeDescriptor?,
-        modes: [ModeDescriptor]
+        modes: [ModeDescriptor],
+        hiddenHiDPIModes: [ModeDescriptor] = []
     ) {
         self.displayID = displayID
         self.identity = identity
@@ -25,6 +28,7 @@ public struct ConnectedDisplay: Identifiable, Hashable, Sendable {
         self.isActive = isActive
         self.currentMode = currentMode
         self.modes = modes
+        self.hiddenHiDPIModes = hiddenHiDPIModes
     }
 
     public var id: CGDirectDisplayID { displayID }
@@ -42,13 +46,15 @@ public enum DisplayAPI {
         let names = localizedNames()
         return onlineDisplayIDs()
             .map { displayID in
-                ConnectedDisplay(
+                let merged = mergedModes(for: displayID)
+                return ConnectedDisplay(
                     displayID: displayID,
                     identity: identity(for: displayID, name: names[displayID] ?? ""),
                     isMain: CGDisplayIsMain(displayID) != 0,
                     isActive: CGDisplayIsActive(displayID) != 0,
                     currentMode: currentMode(for: displayID),
-                    modes: modes(for: displayID)
+                    modes: merged.modes,
+                    hiddenHiDPIModes: merged.hidden
                 )
             }
             .sorted { lhs, rhs in
@@ -66,9 +72,38 @@ public enum DisplayAPI {
     }
 
     public static func modes(for displayID: CGDirectDisplayID) -> [ModeDescriptor] {
-        allModes(for: displayID)
+        mergedModes(for: displayID).modes
+    }
+
+    /// WindowServer carries GPU-scaled HiDPI modes that CoreGraphics omits.
+    /// Merge them so the UI can list and apply them without an override.
+    private static func mergedModes(
+        for displayID: CGDirectDisplayID
+    ) -> (modes: [ModeDescriptor], hidden: [ModeDescriptor]) {
+        let visible = allModes(for: displayID)
             .filter { isUsableForDesktopGUI($0) }
             .map(descriptor(for:))
+
+        let aspect = nativeAspect(of: visible)
+        let knownIDs = Set(visible.map(\.ioDisplayModeID))
+        let hidden = SkyLightAPI.hiddenHiDPIModes(for: displayID, nativeAspect: aspect)
+            .filter { !knownIDs.contains($0.modeNumber) }
+            .map(\.descriptor)
+
+        return (
+            (visible + hidden).sorted(by: modeOrder),
+            hidden.sorted(by: modeOrder)
+        )
+    }
+
+    /// The `CGDisplayMode` for a descriptor, if CoreGraphics represents it.
+    /// Hidden CGS-only modes return `nil` and are applied through `SkyLightAPI`.
+    /// Matches by full resolution tuple, never by mode ID alone.
+    public static func cgMode(
+        for displayID: CGDirectDisplayID,
+        matching mode: ModeDescriptor
+    ) -> CGDisplayMode? {
+        allModes(for: displayID).first { descriptor(for: $0) == mode }
     }
 
     public static func currentMode(for displayID: CGDirectDisplayID) -> ModeDescriptor? {
@@ -91,6 +126,23 @@ public enum DisplayAPI {
             name: name,
             isBuiltin: CGDisplayIsBuiltin(displayID) != 0
         )
+    }
+
+    private static func nativeAspect(of modes: [ModeDescriptor]) -> Double? {
+        guard let native = modes.max(by: {
+            $0.pixelWidth * $0.pixelHeight < $1.pixelWidth * $1.pixelHeight
+        }), native.height > 0 else {
+            return nil
+        }
+        return Double(native.pixelWidth) / Double(native.pixelHeight)
+    }
+
+    private static func modeOrder(_ lhs: ModeDescriptor, _ rhs: ModeDescriptor) -> Bool {
+        if lhs.width != rhs.width { return lhs.width > rhs.width }
+        if lhs.height != rhs.height { return lhs.height > rhs.height }
+        if lhs.isHiDPI != rhs.isHiDPI { return lhs.isHiDPI }
+        if lhs.refreshRate != rhs.refreshRate { return lhs.refreshRate > rhs.refreshRate }
+        return lhs.ioDisplayModeID < rhs.ioDisplayModeID
     }
 
     private static func localizedNames() -> [CGDirectDisplayID: String] {
