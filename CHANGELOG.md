@@ -6,25 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added
-
-- Feature guides under `docs/howto` for resolutions, brightness, HiDPI, display memory, and turning off the built-in display.
-- Troubleshooting and recovery guide, including the HiDPI override recovery path.
-- Contributing, security, and code of conduct documents.
-- Issue templates and a pull request template.
-- Release workflow for tagged builds, packaging, checksums, GitHub Releases, and the Sparkle appcast.
-- Release process documentation.
-
-## [0.1.0] - 2026-12-20
+## [0.1.0] - 2026-12-21
 
 ### Added
 
-- Menu bar app shell with a display panel and Settings scene.
-- Display enumeration and identity model.
-- `NitsCore` package with display identity and mode descriptors, plus unit tests.
-- `NitsPlatform` package with display APIs, configuration monitoring, and launch at login.
-- XcodeGen project, CI workflow, ad-hoc signing configuration, and Sparkle skeleton.
-- MIT license and initial README.
+- **Resolutions and refresh rates.** Public and hidden CoreGraphics/SkyLight modes per display, mode matching by geometry and nearest refresh rate, and a per-display resolution and refresh picker.
+- **HiDPI.** Hidden HiDPI modes exposed and applied without root, plus persistent override generation with a single administrator prompt, soft reconnect, and revert.
+- **Brightness.** Built-in and Apple display brightness through DisplayServices, external DDC/CI with channel probing and retries, software gamma dimming to black, overlay fallback, combined slider, blackout and DDC panel-off actions, per-display persistence, and an on-screen HUD.
+- **Display memory.** Opt-in remembered mode per display, schema-versioned atomic JSON store, reconnect and wake restore (including hidden HiDPI modes), optional arrangement origin restore, and ambiguity refusal for identical panels.
+- **Built-in display off.** Manual toggle and opt-in auto rule using SkyLight display enable, parked-record restore, mirror breaking, sleep and last-display safety guards, restore on quit/unplug/wake, and recovery path.
+- **Menu bar UI.** 380x600 Liquid Glass panel with Reduce Transparency and Increase Contrast support, keyboard shortcuts, accessibility labels, Settings sections per display, About links, and an app icon.
+- **Display identity.** EDID UUID and display location metadata used to keep persistence keys stable across display engines.
+- **Docs and release.** Feature guides under `docs/howto`, troubleshooting and recovery guide, contributing, security, code of conduct, issue templates, release workflow, Sparkle appcast workflow, and release process documentation.
+- **Distribution.** Ad-hoc signed and hardened-runtime builds, zip and dmg packaging, SHA256 checksums, GitHub Releases, GitHub Pages appcast, and Sparkle EdDSA signing.
+
+### Known limitations
+
+- Persistent HiDPI override installation requires an administrator password and was validated from generated scripts and unit tests, not automated end-to-end.
+- DDC panel power and hardware brightness depend on the monitor and cable; Nits probes VCP 0x10 and falls back to software dimming when a channel does not answer.
+- Other tools holding the DDC user client (for example BetterDisplay) can block DDC traffic.
+- A virtual-display mirror fallback for panels beyond the WindowServer HiDPI cap is deferred past 1.0.
 
 [Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/arthurboss/nits/releases/tag/v0.1.0
