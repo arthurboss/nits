@@ -1,4 +1,5 @@
 import SwiftUI
+import NitsPlatform
 
 struct SettingsView: View {
     var body: some View {
@@ -13,6 +14,6 @@ struct SettingsView: View {
                 AboutView()
             }
         }
-        .frame(width: 520, height: 380)
+        .frame(width: 560, height: 520)
     }
 }

@@ -1,0 +1,91 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import NitsCore
+
+/// Reads the display facts the built-in display safety rules need.
+///
+/// Disabled displays are included: `SLSGetDisplayList` keeps listing a display that
+/// has been turned off, while `CGGetOnlineDisplayList` drops it. Transport detection
+/// uses the only identifiers the public API exposes; a display with no virtual marker
+/// is treated as physical, because that is the conservative choice for the rule
+/// ("an external is there, keep the built-in off").
+@MainActor
+public enum DisplayPresenceCollector {
+    public static func snapshot(shim: SkyLightDisplayEnabled = .shared) -> [DisplayPresence] {
+        let names = localizedNames()
+        let online = Set(DisplayAPI.onlineDisplayIDs())
+        let active = Set(activeDisplayIDs())
+        let skyLightIDs = shim.allDisplayIDs()
+        let ids = Array(Set(skyLightIDs).union(online))
+
+        return ids.map { displayID in
+            let isOnline = online.contains(displayID)
+            let isBuiltIn = CGDisplayIsBuiltin(displayID) != 0
+            let vendor = CGDisplayVendorNumber(displayID)
+            let model = CGDisplayModelNumber(displayID)
+            let name = names[displayID] ?? ""
+            let identity = DisplayAPI.identity(for: displayID, name: name)
+            let kind = classify(
+                isBuiltIn: isBuiltIn,
+                vendor: vendor,
+                model: model,
+                name: name
+            )
+            return DisplayPresence(
+                displayID: displayID,
+                persistenceKey: identity.persistenceKey,
+                kind: kind,
+                isOnline: isOnline,
+                isActive: active.contains(displayID),
+                isAsleep: CGDisplayIsAsleep(displayID) != 0,
+                isMirrored: CGDisplayIsInMirrorSet(displayID) != 0,
+                isMain: CGDisplayIsMain(displayID) != 0,
+                vendor: vendor,
+                model: model,
+                name: name
+            )
+        }
+        .sorted { $0.displayID < $1.displayID }
+    }
+
+    public static func classify(
+        isBuiltIn: Bool,
+        vendor: UInt32,
+        model: UInt32,
+        name: String
+    ) -> DisplayConnectionKind {
+        if isBuiltIn { return .builtIn }
+        // DisplayLink USB adapters report the DisplayLink vendor id.
+        if vendor == 0x17E9 { return .displayLink }
+        let lowered = name.lowercased()
+        if lowered.contains("sidecar") { return .sidecar }
+        if lowered.contains("airplay") { return .airPlay }
+        // No public transport query exists; anything else is a real panel or a
+        // virtual display we cannot distinguish, and treating it as physical keeps
+        // the auto rule from turning the built-in off on a guess.
+        return .unknown
+    }
+
+    private static func activeDisplayIDs() -> [CGDirectDisplayID] {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else {
+            return []
+        }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else {
+            return []
+        }
+        return Array(ids.prefix(Int(count)))
+    }
+    private static func localizedNames() -> [CGDirectDisplayID: String] {
+        var names: [CGDirectDisplayID: String] = [:]
+        for screen in NSScreen.screens {
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+                continue
+            }
+            names[number.uint32Value] = screen.localizedName
+        }
+        return names
+    }
+}

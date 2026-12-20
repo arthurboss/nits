@@ -1,4 +1,5 @@
 import SwiftUI
+import NitsCore
 import NitsPlatform
 
 struct MenuBarPanelView: View {
@@ -20,6 +21,22 @@ struct MenuBarPanelView: View {
 
             Divider()
 
+            if model.builtInDisplay.isBuiltInDisabled {
+                HStack {
+                    Label("Built-in display is off", systemImage: "laptopcomputer.slash")
+                        .font(.caption)
+                    Spacer()
+                    Button("Turn On") {
+                        Task { await model.builtInDisplay.toggleBuiltIn() }
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+
+                Divider()
+            }
+
             if model.displays.isEmpty {
                 ContentUnavailableView(
                     "No Displays",
@@ -31,7 +48,7 @@ struct MenuBarPanelView: View {
                 ScrollView {
                     VStack(spacing: 8) {
                         ForEach(model.displays) { display in
-                            DisplayRowView(display: display)
+                            DisplayRowView(display: display, model: model)
                         }
                     }
                     .padding(12)
@@ -63,6 +80,7 @@ struct MenuBarPanelView: View {
 
 private struct DisplayRowView: View {
     let display: ConnectedDisplay
+    var model: DisplayListModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -76,6 +94,14 @@ private struct DisplayRowView: View {
                 }
                 if display.identity.isBuiltin {
                     Badge(text: "Built-in")
+                    Button {
+                        Task { await model.builtInDisplay.toggleBuiltIn() }
+                    } label: {
+                        Image(systemName: "laptopcomputer.slash")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Turn off the built-in display")
+                    .disabled(!model.builtInDisplay.canToggle)
                 }
             }
 
@@ -92,6 +118,13 @@ private struct DisplayRowView: View {
             } else {
                 Text("Mode unavailable")
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if model.memory.isRemembering(display.identity),
+               let saved = model.memory.savedMode(for: display.identity) {
+                Text("Saved: \(saved.resolutionLabel)")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
