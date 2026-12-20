@@ -3,6 +3,7 @@ import NitsPlatform
 
 struct MenuBarPanelView: View {
     var model: DisplayListModel
+    var brightness: BrightnessManager
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -31,7 +32,7 @@ struct MenuBarPanelView: View {
                 ScrollView {
                     VStack(spacing: 8) {
                         ForEach(model.displays) { display in
-                            DisplayRowView(display: display)
+                            DisplayRowView(display: display, brightness: brightness)
                         }
                     }
                     .padding(12)
@@ -63,6 +64,7 @@ struct MenuBarPanelView: View {
 
 private struct DisplayRowView: View {
     let display: ConnectedDisplay
+    let brightness: BrightnessManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -104,6 +106,12 @@ private struct DisplayRowView: View {
             }
             .font(.caption)
             .foregroundStyle(.tertiary)
+
+            BrightnessControlView(
+                manager: brightness,
+                displayID: display.displayID,
+                compact: true
+            )
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
