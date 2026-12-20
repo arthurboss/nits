@@ -47,6 +47,12 @@ public final class BuiltInDisplayController {
     public let isSupported: Bool
     public let caution: BuiltInDisplayCaution
 
+    /// Wired by the composition root so this controller stays free of DDC
+    /// dependencies. Quiesce before a display transaction, resume after it.
+    @ObservationIgnored public var ddcQuiesce: (@MainActor () async -> Void)?
+    @ObservationIgnored public var ddcResume: (@MainActor () -> Void)?
+    @ObservationIgnored public var ddcQuiesceBlocking: (@MainActor () -> Void)?
+
     private let defaults: UserDefaults
     private let shim: SkyLightDisplayEnabled
     private let autoKey = "Nits.builtIn.autoTurnOff"
@@ -172,6 +178,7 @@ public final class BuiltInDisplayController {
         guard let displayID = presence.first(where: { $0.kind == .builtIn })?.displayID
             ?? knownBuiltInID
         else { return }
+        ddcQuiesceBlocking?()
         _ = Self.setEnabledBlocking(
             true,
             displayID: displayID,
@@ -179,6 +186,7 @@ public final class BuiltInDisplayController {
             breakMirrors: false,
             shim: shim
         )
+        ddcResume?()
         isBuiltInDisabled = false
     }
 
@@ -245,6 +253,7 @@ public final class BuiltInDisplayController {
     ) async -> Result<Void, BuiltInDisplayError> {
         guard !isApplying else { return .failure(.busy) }
         isApplying = true
+        await ddcQuiesce?()
         let result = await Self.setEnabled(
             false,
             displayID: displayID,
@@ -252,6 +261,7 @@ public final class BuiltInDisplayController {
             breakMirrors: true,
             shim: shim
         )
+        ddcResume?()
         isApplying = false
 
         switch result {
@@ -280,6 +290,7 @@ public final class BuiltInDisplayController {
     ) async -> Result<Void, BuiltInDisplayError> {
         guard !isApplying else { return .failure(.busy) }
         isApplying = true
+        await ddcQuiesce?()
         var result = await Self.setEnabled(
             true,
             displayID: displayID,
@@ -298,6 +309,7 @@ public final class BuiltInDisplayController {
                 shim: shim
             )
         }
+        ddcResume?()
         isApplying = false
 
         switch result {
@@ -317,8 +329,8 @@ public final class BuiltInDisplayController {
     }
 
     /// No DDC/I2C traffic may run while this transaction is in flight: a pending
-    /// I2C read on the DCP can block WindowServer's enable for seconds. This app has
-    /// no DDC service yet; when one is added it must be parked around this call.
+    /// I2C read on the DCP can block WindowServer's enable for seconds. Callers
+    /// park the DDC service through `ddcQuiesce` around this call.
     nonisolated private static func setEnabled(
         _ enabled: Bool,
         displayID: CGDirectDisplayID,

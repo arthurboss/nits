@@ -15,6 +15,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hud.show(state)
         }
 
+        // Display transactions must not overlap DDC/I2C traffic.
+        let quiesce: @MainActor () async -> Void = { [weak brightness] in
+            await brightness?.suspendDDC()
+        }
+        let quiesceBlocking: @MainActor () -> Void = { [weak brightness] in
+            brightness?.suspendDDCBlocking()
+        }
+        let resume: @MainActor () -> Void = { [weak brightness] in
+            brightness?.resumeDDC()
+        }
+        model.builtInDisplay.ddcQuiesce = quiesce
+        model.builtInDisplay.ddcQuiesceBlocking = quiesceBlocking
+        model.builtInDisplay.ddcResume = resume
+        model.resolution.ddcQuiesce = quiesce
+        model.resolution.ddcResume = resume
+
         statusItemController = StatusItemController(model: model, brightness: brightness)
         model.start()
         Task { await brightness.start() }

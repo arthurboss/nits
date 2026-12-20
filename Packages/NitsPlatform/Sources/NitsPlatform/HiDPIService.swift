@@ -47,6 +47,11 @@ public enum HiDPIError: LocalizedError, Equatable, Sendable {
 public final class HiDPIService {
     private let installer = RootInstaller()
 
+    /// Wired by the composition root. A mode transaction and the soft reconnect
+    /// that follows an override must not run while DDC/I2C traffic is in flight.
+    public var ddcQuiesce: (@MainActor () async -> Void)?
+    public var ddcResume: (@MainActor () -> Void)?
+
     public init() {}
 
     public func overrideState(for display: ConnectedDisplay) -> OverrideFileState {
@@ -75,7 +80,9 @@ public final class HiDPIService {
         _ mode: ModeDescriptor,
         to displayID: CGDirectDisplayID
     ) async -> Result<Void, DisplayModeApplyError> {
-        await DisplayModeApplier.apply(mode, to: displayID, scope: .permanently)
+        await ddcQuiesce?()
+        defer { ddcResume?() }
+        return await DisplayModeApplier.apply(mode, to: displayID, scope: .permanently)
     }
 
     public func install(
@@ -168,6 +175,9 @@ public final class HiDPIService {
               DisplayAPI.onlineDisplayIDs().contains(displayID),
               activeDisplayCount() >= 2
         else { return false }
+
+        await ddcQuiesce?()
+        defer { ddcResume?() }
 
         let previousMode = DisplayAPI.currentMode(for: displayID)
         guard await setEnabled(false, displayID: displayID) else { return false }

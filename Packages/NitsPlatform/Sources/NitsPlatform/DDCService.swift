@@ -43,10 +43,38 @@ public final class DDCService: @unchecked Sendable {
     }
 
     private let queue = DispatchQueue(label: "com.arthurboss.nits.ddc")
+    private let suspension = SuspensionGate()
     private var channels: [CGDirectDisplayID: Channel] = [:]
     private var maximums: [CGDirectDisplayID: UInt16] = [:]
 
     public init() {}
+
+    // MARK: - Quiescing
+
+    /// True while I2C traffic is parked. Callers scheduling writes should skip
+    /// rather than treat the no-op as a failed write.
+    public var isSuspended: Bool { suspension.isSuspended }
+
+    /// Parks new I2C work and waits, bounded, for the serial queue to run dry.
+    /// A wedged monitor cannot block the caller forever.
+    public func suspend(timeout: TimeInterval = 1) async {
+        suspension.suspend()
+        await BlockingCall.run(timeout: timeout, fallback: ()) { [queue] in
+            queue.sync {}
+        }
+    }
+
+    /// Blocking variant for termination paths that cannot await.
+    public func suspendBlocking(timeout: TimeInterval = 1) {
+        suspension.suspend()
+        let drained = DispatchSemaphore(value: 0)
+        queue.async { drained.signal() }
+        _ = drained.wait(timeout: .now() + timeout)
+    }
+
+    public func resume() {
+        suspension.resume()
+    }
 
     // MARK: - Public async surface
 
@@ -80,7 +108,8 @@ public final class DDCService: @unchecked Sendable {
     public func currentBrightness(for displayID: CGDirectDisplayID) async -> DDCReading? {
         await withCheckedContinuation { continuation in
             queue.async {
-                guard let channel = self.channels[displayID] else {
+                guard !self.suspension.isSuspended,
+                      let channel = self.channels[displayID] else {
                     continuation.resume(returning: nil)
                     return
                 }
@@ -97,7 +126,8 @@ public final class DDCService: @unchecked Sendable {
     public func setBrightness(level: Double, for displayID: CGDirectDisplayID) async -> Bool {
         await withCheckedContinuation { continuation in
             queue.async {
-                guard let channel = self.channels[displayID] else {
+                guard !self.suspension.isSuspended,
+                      let channel = self.channels[displayID] else {
                     continuation.resume(returning: false)
                     return
                 }
@@ -117,7 +147,8 @@ public final class DDCService: @unchecked Sendable {
     public func setPanelPower(_ on: Bool, for displayID: CGDirectDisplayID) async -> Bool {
         await withCheckedContinuation { continuation in
             queue.async {
-                guard let channel = self.channels[displayID] else {
+                guard !self.suspension.isSuspended,
+                      let channel = self.channels[displayID] else {
                     continuation.resume(returning: false)
                     return
                 }
@@ -130,7 +161,8 @@ public final class DDCService: @unchecked Sendable {
     public func read(_ vcp: DDCVCP, for displayID: CGDirectDisplayID) async -> DDCReading? {
         await withCheckedContinuation { continuation in
             queue.async {
-                guard let channel = self.channels[displayID] else {
+                guard !self.suspension.isSuspended,
+                      let channel = self.channels[displayID] else {
                     continuation.resume(returning: nil)
                     return
                 }
@@ -143,7 +175,8 @@ public final class DDCService: @unchecked Sendable {
     public func write(_ vcp: DDCVCP, value: UInt16, for displayID: CGDirectDisplayID) async -> Bool {
         await withCheckedContinuation { continuation in
             queue.async {
-                guard let channel = self.channels[displayID] else {
+                guard !self.suspension.isSuspended,
+                      let channel = self.channels[displayID] else {
                     continuation.resume(returning: false)
                     return
                 }
@@ -155,6 +188,9 @@ public final class DDCService: @unchecked Sendable {
     // MARK: - Queue-confined work
 
     private func rebuild(displayIDs: [CGDirectDisplayID]) -> Set<CGDirectDisplayID> {
+        // Reading EDID is I2C traffic too. Keep the channels already known so
+        // routing does not flap while a display transaction is in flight.
+        guard !suspension.isSuspended else { return Set(channels.keys) }
         channels.removeAll()
         maximums.removeAll()
 
@@ -178,11 +214,20 @@ public final class DDCService: @unchecked Sendable {
         for (index, displayID) in externalIDs.enumerated() {
             guard let channelIndex = matches[index] else { continue }
             let raw = rawChannels[channelIndex]
-            channels[displayID] = Channel(
+            let channel = Channel(
                 service: raw.service,
                 identity: raw.identity,
                 location: raw.location
             )
+            // EDID alone proves a cable, not a working DDC path. Probe brightness
+            // once so a monitor that never answers falls back to software cleanly.
+            guard let probe = read(vcp: .brightness, channel: channel, attempts: 1) else {
+                continue
+            }
+            if probe.maximum > 0 {
+                maximums[displayID] = probe.maximum
+            }
+            channels[displayID] = channel
         }
         return Set(channels.keys)
     }
@@ -247,8 +292,12 @@ public final class DDCService: @unchecked Sendable {
         return result
     }
 
-    private func read(vcp: DDCVCP, channel: Channel) -> DDCReading? {
-        for attempt in 0...DDCProtocol.Timing.retries {
+    private func read(
+        vcp: DDCVCP,
+        channel: Channel,
+        attempts: Int = DDCProtocol.Timing.retries
+    ) -> DDCReading? {
+        for attempt in 0...attempts {
             var request = DDCProtocol.readRequest(vcp: vcp)
             guard send(&request, on: channel) else {
                 Self.retryWait(attempt: attempt)
