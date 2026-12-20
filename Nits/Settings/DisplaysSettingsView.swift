@@ -46,7 +46,7 @@ private struct DisplayDetailView: View {
                 .foregroundStyle(.tertiary)
                 .textSelection(.enabled)
 
-            Text("Vendor \(display.identity.vendor) · Model \(display.identity.model) · \(display.modes.count) modes")
+            Text(verbatim: "Vendor \(display.identity.vendor) · Model \(display.identity.model) · \(display.modes.count) modes")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
