@@ -353,6 +353,9 @@ public final class BrightnessManager {
     public func setCombined(_ value: Double, for displayID: CGDirectDisplayID) {
         guard let index = states.firstIndex(where: { $0.displayID == displayID }) else { return }
         var state = states[index]
+        // User-driven changes snap to the 2% grid. Adopted hardware levels and
+        // values loaded from the store stay exact, so an upgrade does not shift
+        // an existing brightness that the panel reported at a different step.
         state.combined = BrightnessCurve.snapToGrid(value)
         state.statusMessage = nil
         normalize(&state)

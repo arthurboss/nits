@@ -60,4 +60,4 @@ Nits restores brightness on reconnect and after wake. If a display stays black a
 
 ## Persistence
 
-Brightness is stored per display identity under `~/Library/Application Support/Nits`. A display that is not remembered still responds to the slider for the current session. Deleting Nits state while the app is closed resets all remembered brightness levels.
+Brightness is stored per display identity under `~/Library/Application Support/Nits`. A display that is not remembered still responds to the slider for the current session. Deleting Nits state while the app is closed resets all remembered brightness levels. User-driven changes snap to the 2% grid; a level adopted from the display at launch or after a reconnect is kept as reported, so an upgrade does not change it.
