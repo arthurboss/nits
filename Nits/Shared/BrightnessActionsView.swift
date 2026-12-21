@@ -32,7 +32,7 @@ struct BrightnessActionsView: View {
 
                 Spacer(minLength: 0)
             }
-            .controlSize(.small)
+            .controlSize(.regular)
             .buttonStyle(.bordered)
         }
     }

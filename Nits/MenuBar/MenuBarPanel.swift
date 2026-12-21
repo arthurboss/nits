@@ -24,15 +24,13 @@ final class MenuBarPanel: NSPanel {
         )
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.fallbackSize),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: false
         )
 
         isFloatingPanel = true
         level = .statusBar
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
         isMovableByWindowBackground = false
         hidesOnDeactivate = false
         animationBehavior = .utilityWindow

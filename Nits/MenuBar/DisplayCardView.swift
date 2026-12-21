@@ -146,7 +146,7 @@ struct DisplayCardView: View {
                     .accessibilityLabel("Applying display change")
             }
         }
-        .controlSize(.small)
+        .controlSize(.regular)
         .buttonStyle(.bordered)
     }
 
@@ -176,7 +176,7 @@ struct DisplayCardView: View {
         } label: {
             Label(builtInActionTitle, systemImage: builtInActionIcon)
         }
-        .controlSize(.small)
+        .controlSize(.regular)
         .buttonStyle(.bordered)
         .disabled(!model.builtInDisplay.isBuiltInDisabled && !canTurnOffBuiltIn)
         .help(
