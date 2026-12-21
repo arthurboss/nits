@@ -59,6 +59,40 @@ struct BrightnessCurveTests {
         expectPosition(builtin.position(forCombined: 1), hardware: 1, factor: 1)
     }
 
+    // DisplayServices returns these levels through a signed float with one ulp
+    // of noise, so the values are what the app actually reads back.
+    private var noisySixteenth: Double { Double(Float(bitPattern: 0x3f70_0001)) }   // 0.93750006
+    private var noisyFourteenth: Double { Double(Float(bitPattern: 0x3f5f_ffff)) }  // 0.87499994
+
+    @Test("Float noise around a hardware level snaps to that level")
+    func floatNoiseSnaps() {
+        #expect(noisySixteenth != 0.9375)
+        #expect(noisyFourteenth != 0.875)
+        #expect(builtin.combined(hardware: noisySixteenth, softwareFactor: 1) == 0.9375)
+        #expect(builtin.combined(hardware: noisyFourteenth, softwareFactor: 1) == 0.875)
+        #expect(builtin.snapToHardwareGrid(noisySixteenth) == 0.9375)
+        #expect(builtin.snapToHardwareGrid(noisyFourteenth) == 0.875)
+    }
+
+    @Test("A noisy reading of the top level stays at 15/16")
+    func noisyTopLevelDoesNotRoundUp() {
+        expectPosition(builtin.position(forCombined: 0.9375), hardware: 0.9375, factor: 1)
+        expectPosition(builtin.position(forCombined: noisySixteenth), hardware: 0.9375, factor: 1)
+        expectPosition(builtin.position(forCombined: noisyFourteenth), hardware: 0.875, factor: 1)
+        expectPosition(builtin.position(forCombined: 1), hardware: 1, factor: 1)
+    }
+
+    @Test("Keyboard levels map one-to-one and reach full brightness")
+    func keyboardLevels() {
+        for step in 1...16 {
+            let level = Double(step) / 16
+            let combined = builtin.combined(hardware: level, softwareFactor: 1)
+            #expect(combined == level)
+            expectPosition(builtin.position(forCombined: combined), hardware: level, factor: 1)
+        }
+        expectPosition(builtin.position(forCombined: 16.0 / 16), hardware: 1, factor: 1)
+    }
+
     @Test("DDC 2% steps land exactly on 1% levels")
     func ddcSteps() {
         for index in 1...50 {

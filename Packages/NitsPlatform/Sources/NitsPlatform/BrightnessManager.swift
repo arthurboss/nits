@@ -260,14 +260,31 @@ public final class BrightnessManager {
 
         // macOS moved the hardware level on its own (brightness keys, Control
         // Center, System Settings). Adopt that level as the slider position.
-        // The old gamma trim no longer belongs to the new position, so restore
-        // the baseline table to match the plain hardware value.
         var state = states[index]
+
+        // macOS switched the backlight off. Track zero exactly instead of the
+        // lit floor, so the next key-up is adopted as a change; rewriting the
+        // hardware to the floor here would make that press look unchanged.
+        if hardware <= 0 {
+            state.combined = 0
+            state.hardware = 0
+            state.softwareFactor = 0
+            refreshWarnings(&state)
+            states[index] = state
+            store.save(BrightnessSetting(combined: 0), for: state.identityKey)
+            onBrightnessChange?(state)
+            return
+        }
+
+        // The old gamma trim no longer belongs to the new position. Adopting
+        // snaps the reading to the hardware grid, and `apply` rewrites both
+        // hardware and gamma so the state, the panel, and the next readback
+        // agree. Our own writes read back equal, so they do not loop.
         state.combined = displayServicesCurve.combined(hardware: hardware, softwareFactor: 1)
         normalize(&state)
         refreshWarnings(&state)
         states[index] = state
-        _ = gamma.apply(factor: state.softwareFactor, for: displayID)
+        state = apply(state)
         store.save(BrightnessSetting(combined: state.combined), for: state.identityKey)
         onBrightnessChange?(state)
     }
@@ -467,7 +484,11 @@ public final class BrightnessManager {
     private func normalize(_ state: inout DisplayBrightnessState) {
         switch state.route {
         case .displayServices, .ddc:
-            let position = curve(for: state.route).position(forCombined: state.combined)
+            let curve = self.curve(for: state.route)
+            // A value adopted from the panel or loaded from an older build can
+            // carry float noise around a hardware level; store the clean level.
+            state.combined = curve.snapToHardwareGrid(state.combined)
+            let position = curve.position(forCombined: state.combined)
             state.hardware = position.hardware
             state.softwareFactor = position.softwareFactor
         case .gamma, .overlay:

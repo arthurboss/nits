@@ -21,10 +21,12 @@ public struct BrightnessCurve: Equatable, Sendable {
     /// Slider grid. Every user-facing change lands on a 2% step.
     public static let combinedStep: Double = 0.02
 
-    /// Values that sit on a hardware grid line can come back a few ulps off
-    /// because of binary rounding (for example `0.02 * 100`). Treat anything
-    /// this close to a grid line as being on it.
-    private static let gridTolerance: Double = 0.000_000_001
+    /// Values that sit on a grid line can come back slightly off because of
+    /// binary rounding (`0.02 * 100`) or because DisplayServices reports a
+    /// level through a signed 32-bit float with noise of one unit in the last
+    /// place (`0.9375` reads back as `0.93750006`). Treat anything this close
+    /// to a grid line as being on it.
+    private static let gridTolerance: Double = 0.000_001
 
     public init(hardwareSteps: Int = 16, gammaTableSize: Int = 256) {
         self.hardwareSteps = max(1, hardwareSteps)
@@ -35,7 +37,9 @@ public struct BrightnessCurve: Equatable, Sendable {
     public var hardwareFloor: Double { 1 / Double(hardwareSteps) }
 
     public func position(forCombined value: Double) -> BrightnessPosition {
-        let combined = Self.clamp(value)
+        // Snap first so a noisy reading of a grid level is treated as that
+        // level rather than rounding up to the next one.
+        let combined = snapToHardwareGrid(value)
         let steps = Double(hardwareSteps)
         let gridPosition = (combined * steps - Self.gridTolerance).rounded(.up)
         let level = Self.clamp(gridPosition / steps, range: hardwareFloor...1)
@@ -44,9 +48,22 @@ public struct BrightnessCurve: Equatable, Sendable {
     }
 
     /// Inverse of `position(forCombined:)`, used when adopting the brightness a
-    /// display reports at launch or after a reconnect.
+    /// display reports at launch or after a reconnect. Hardware readings carry
+    /// float noise, so they are snapped to the grid before multiplying.
     public func combined(hardware: Double, softwareFactor: Double) -> Double {
-        Self.clamp(Self.clamp(hardware) * Self.clamp(softwareFactor))
+        Self.clamp(snapToHardwareGrid(hardware) * Self.clamp(softwareFactor))
+    }
+
+    /// Snaps a value within `gridTolerance` of a hardware level to that level.
+    /// Readings such as `0.93750006` become `0.9375`; values between levels are
+    /// returned unchanged.
+    public func snapToHardwareGrid(_ value: Double) -> Double {
+        let clamped = Self.clamp(value)
+        let steps = Double(hardwareSteps)
+        let scaled = clamped * steps
+        let nearest = scaled.rounded()
+        guard abs(scaled - nearest) <= Self.gridTolerance * steps else { return clamped }
+        return nearest / steps
     }
 
     /// Snaps a combined value to the 2% slider grid.
