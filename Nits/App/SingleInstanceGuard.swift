@@ -46,6 +46,11 @@ final class SingleInstanceGuard {
     }
 
     private func lockFilePath() -> String {
+        if let override = ProcessInfo.processInfo.environment["NITS_INSTANCE_LOCK_PATH"], !override.isEmpty {
+            let url = URL(fileURLWithPath: override)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            return url.path
+        }
         let support = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Nits", isDirectory: true)
         do {
