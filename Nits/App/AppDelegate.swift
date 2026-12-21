@@ -109,9 +109,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The status item is the only intended launch surface. A Settings window
     /// restored from a previous session is dismissed right after launch.
+    /// Status bar and panel windows are kept: closing the status bar window
+    /// would blank and disable the menu bar item.
     private func dismissRestoredWindows() {
-        for window in NSApp.windows where window.isVisible && !(window is MenuBarPanel) {
-            window.close()
+        for window in NSApp.windows {
+            let shouldDismiss = AppWindowDismissal.shouldDismiss(
+                isVisible: window.isVisible,
+                isMenuBarPanel: window is MenuBarPanel,
+                className: NSStringFromClass(type(of: window))
+            )
+            if shouldDismiss {
+                window.close()
+            }
         }
     }
 }
