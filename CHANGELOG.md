@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-21
+
+### Fixed
+
+- Accessibility permission for the 2% brightness keys now survives app updates. Builds are re-signed with a stable code-signing requirement based on the bundle identifier instead of a per-build code hash, so macOS keeps the grant instead of asking for it again after every update.
+
 ## [0.2.4] - 2026-12-21
 
 ### Added

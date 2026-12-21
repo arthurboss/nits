@@ -104,6 +104,12 @@ jobs:
             ENABLE_HARDENED_RUNTIME=YES \
             archive
 
+      - name: Stabilize code signature
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Nits.xcarchive/Products/Applications/Nits.app"
+          scripts/sign-app.sh "$app"
+
       - name: Verify signature
         run: |
           set -euo pipefail

@@ -9,7 +9,7 @@ A maintainer pushes a tag such as `v1.0.0`. The Release workflow in `.github/wor
 1. Checks out the tag, validates the tag format, and derives the marketing version from it.
 2. Runs the `NitsCore` unit tests.
 3. Generates the Xcode project and archives a Release build with ad-hoc signing and hardened runtime enabled.
-4. Verifies the code signature.
+4. Re-signs the app with a stable designated requirement and verifies the code signature.
 5. Packages `Nits-<version>.zip` and `Nits-<version>.dmg` and writes `SHA256SUMS.txt`.
 6. Creates or updates the GitHub Release and uploads the three files.
 7. If the Sparkle signing key is configured, downloads the Sparkle tools, adds the zip to the `updates/` directory on the `gh-pages` branch, regenerates `appcast.xml`, and pushes the branch.
@@ -150,6 +150,7 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=YES \
   ENABLE_HARDENED_RUNTIME=YES \
   archive
+scripts/sign-app.sh build/Nits.xcarchive/Products/Applications/Nits.app
 codesign --verify --deep --strict build/Nits.xcarchive/Products/Applications/Nits.app
 ditto -c -k --sequesterRsrc --keepParent \
   build/Nits.xcarchive/Products/Applications/Nits.app \
@@ -184,3 +185,5 @@ Never commit the private key, paste it into an issue, or include it in build log
 - Users confirm the first launch through System Settings, Privacy & Security, Open Anyway, or remove the quarantine attribute with `xattr -dr com.apple.quarantine`.
 - Publishing SHA256 checksums lets users verify a manual download. They do not replace the Sparkle signature.
 - Do not enable App Sandbox. Nits needs to load private frameworks and write a system display override. The entitlements file contains only the `disable-library-validation` entitlement.
+- Builds are re-signed after archiving with `scripts/sign-app.sh`, which sets an identifier-only designated requirement (`designated => identifier "com.arthurboss.nits"`) and keeps hardened runtime and the entitlements. Without this step each ad-hoc build carries a requirement made of its own code hashes, so every update changes the app's TCC identity and macOS asks for Accessibility permission again. The stable requirement keeps the grant across updates.
+- The identifier-only requirement is weaker than a code-hash requirement: any ad-hoc signed app with that bundle identifier matches it. That is the accepted tradeoff for keeping permissions across ad-hoc updates. Each user grants Accessibility once on the first build that carries the stable requirement.
