@@ -134,6 +134,8 @@ struct MenuBarPanelView: View {
 
             Spacer()
 
+            versionLabel
+
             Button("Quit") {
                 NSApp.terminate(nil)
             }
@@ -143,6 +145,14 @@ struct MenuBarPanelView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    private var versionLabel: some View {
+        Text(verbatim: "Version \(AppVersion.display)")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
+            .accessibilityIdentifier("appVersionLabel")
     }
 }
 
