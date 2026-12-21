@@ -355,9 +355,15 @@ public final class BrightnessManager {
         }
     }
 
+    /// Whether a blackout would leave another active display visible.
+    public func canBlackout(for displayID: CGDirectDisplayID) -> Bool {
+        BlackoutPolicy.allowsBlackout(for: displayID, states: states)
+    }
+
     /// Software black: an all-zero gamma table or a fully opaque overlay. The
     /// panel backlight stays on. This is not the same as DDC panel power off.
     public func blackout(for displayID: CGDirectDisplayID) {
+        guard canBlackout(for: displayID) else { return }
         setCombined(0, for: displayID)
     }
 

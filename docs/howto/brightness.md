@@ -16,6 +16,7 @@ The slider is per display. Each display remembers its own level.
 These are different states and Nits labels them differently:
 
 - **Blackout (backlight on).** The gamma table is set to zero. SDR content is black, but the backlight still emits light. On an LCD you may still see a glow in a dark room. This works on every display that uses the normal macOS compositor.
+- Blackout stays disabled when no other visible display remains, so a single-screen Mac cannot lock itself out. Connect a second display to black out the built-in one.
 - **Panel off (DDC).** Nits sends DDC power mode `0xD6` to the monitor. The panel enters standby and stops emitting light. Support depends on the monitor, the cable, and the port. Wake-up can take a few seconds.
 
 Nits never claims a measured 0 nits for blackout, because the backlight remains on. If you need true zero emission, use a monitor that supports DDC power, or turn the display off at the hardware.

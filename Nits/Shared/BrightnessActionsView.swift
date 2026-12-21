@@ -8,14 +8,15 @@ struct BrightnessActionsView: View {
 
     var body: some View {
         if let state = manager.state(for: displayID) {
+            let canBlackout = manager.canBlackout(for: displayID)
             HStack(spacing: 8) {
                 Button {
                     manager.blackout(for: displayID)
                 } label: {
                     Label("Blackout", systemImage: "moon.fill")
                 }
-                .help("Software blackout: the backlight stays on")
-                .disabled(!state.canAdjust)
+                .help(blackoutHelp(for: state, canBlackout: canBlackout))
+                .disabled(!canBlackout)
 
                 if state.supportsPanelOff {
                     Button {
@@ -34,6 +35,16 @@ struct BrightnessActionsView: View {
             .controlSize(.small)
             .buttonStyle(.bordered)
         }
+    }
+
+    private func blackoutHelp(for state: DisplayBrightnessState, canBlackout: Bool) -> String {
+        if !state.canAdjust {
+            return String(localized: "Brightness is unavailable for this display")
+        }
+        if !canBlackout {
+            return String(localized: "Keep another display visible to black out this one")
+        }
+        return String(localized: "Software blackout: the backlight stays on")
     }
 }
 
