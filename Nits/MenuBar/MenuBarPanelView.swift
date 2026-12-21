@@ -6,90 +6,174 @@ import SwiftUI
 struct MenuBarPanelView: View {
     var model: DisplayListModel
     var brightness: BrightnessManager
+    var maxContentHeight: CGFloat
     var closePanel: () -> Void = {}
+    var onHeightChange: (CGFloat) -> Void = { _ in }
     @Environment(\.openSettings) private var openSettings
+
+    @State private var expandedDisplayIDs: Set<CGDirectDisplayID> = []
+    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            panelDivider
 
             if model.builtInDisplay.isBuiltInDisabled {
                 builtInBanner
-                Divider()
+                panelDivider
             }
 
             content
             messageArea
 
-            Divider()
+            panelDivider
             footer
         }
-        .frame(width: MenuBarPanel.panelSize.width, height: MenuBarPanel.panelSize.height)
-        .floatingSurface(cornerRadius: 16)
+        .frame(width: MenuBarPanel.panelWidth)
+        .fixedSize(horizontal: false, vertical: true)
+        .floatingSurface(cornerRadius: 20)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            onHeightChange(height)
+        }
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(spacing: 8) {
             Text("Displays")
-                .font(.headline)
+                .font(.system(size: 15, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
+            BadgeView(text: displayCountLabel)
             Spacer()
-            Text(displayCountLabel)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if !model.displays.isEmpty {
+                Button {
+                    toggleAllExpanded()
+                } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .background(Color.primary.opacity(0.06), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help(allExpanded ? "Collapse all displays" : "Expand all displays")
+                .accessibilityLabel(allExpanded ? "Collapse all displays" : "Expand all displays")
+            }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.top, 12)
         .padding(.bottom, 10)
     }
 
+    private var panelDivider: some View {
+        Divider().opacity(0.7)
+    }
+
     private var displayCountLabel: LocalizedStringKey {
         model.displays.count == 1
-            ? "1 display connected"
-            : "\(model.displays.count) displays connected"
+            ? "1 display"
+            : "\(model.displays.count) displays"
+    }
+
+    private var allExpanded: Bool {
+        !model.displays.isEmpty
+            && model.displays.allSatisfy { expandedDisplayIDs.contains($0.displayID) }
+    }
+
+    private func toggleAllExpanded() {
+        if allExpanded {
+            expandedDisplayIDs.removeAll()
+        } else {
+            expandedDisplayIDs.formUnion(model.displays.map(\.displayID))
+        }
+    }
+
+    private func expansionBinding(for displayID: CGDirectDisplayID) -> Binding<Bool> {
+        Binding(
+            get: { expandedDisplayIDs.contains(displayID) },
+            set: { isExpanded in
+                if isExpanded {
+                    expandedDisplayIDs.insert(displayID)
+                } else {
+                    expandedDisplayIDs.remove(displayID)
+                }
+            }
+        )
     }
 
     private var builtInBanner: some View {
         HStack(spacing: 8) {
-            Label("Built-in display is off", systemImage: "laptopcomputer.slash")
+            Image(systemName: "laptopcomputer.slash")
                 .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Built-in display is off")
+                .font(.caption.weight(.medium))
             Spacer()
             Button("Turn On") {
                 Task { await model.builtInDisplay.toggleBuiltIn() }
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.bordered)
             .controlSize(.small)
             .help("Turn the built-in display back on")
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 8)
     }
 
     @ViewBuilder
     private var content: some View {
         if model.displays.isEmpty {
-            ContentUnavailableView {
-                Label("No Displays", systemImage: "display.trianglebadge.exclamationmark")
-            } description: {
-                Text("Connect a display to configure brightness, resolution, and HiDPI.")
-            } actions: {
-                Button("Refresh") {
-                    model.refresh()
-                }
+            emptyState
+        } else if contentHeight > maxContentHeight {
+            ScrollView(.vertical) {
+                cards
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: maxContentHeight)
         } else {
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(model.displays) { display in
-                        DisplayRowView(display: display, model: model, brightness: brightness)
-                    }
-                }
-                .padding(14)
-            }
-            .frame(maxHeight: .infinity)
+            cards
         }
+    }
+
+    private var cards: some View {
+        VStack(spacing: 10) {
+            ForEach(model.displays) { display in
+                DisplayCardView(
+                    display: display,
+                    model: model,
+                    brightness: brightness,
+                    isExpanded: expansionBinding(for: display.displayID)
+                )
+            }
+        }
+        .padding(12)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            contentHeight = height
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            IconTile(systemImage: "display.trianglebadge.exclamationmark", tint: .secondary, size: 44)
+            Text("No Displays")
+                .font(.headline)
+            Text("Connect a display to configure brightness, resolution, and HiDPI.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Refresh") {
+                model.refresh()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.top, 2)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -97,8 +181,9 @@ struct MenuBarPanelView: View {
         if let message = model.resolution.errorMessage ?? model.resolution.statusMessage {
             let isError = model.resolution.errorMessage != nil
             HStack(alignment: .top, spacing: 8) {
-                Image(systemName: isError ? "exclamationmark.triangle" : "checkmark.circle")
-                    .foregroundStyle(isError ? Color.red : Color.secondary)
+                Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(isError ? Color.red : Color.green)
                 Text(verbatim: message)
                     .font(.caption)
                     .foregroundStyle(isError ? Color.red : Color.secondary)
@@ -114,8 +199,14 @@ struct MenuBarPanelView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Dismiss message")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 10)
             .padding(.vertical, 8)
+            .background(
+                (isError ? Color.red : Color.primary).opacity(isError ? 0.08 : 0.045),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
         }
     }
 
@@ -143,139 +234,15 @@ struct MenuBarPanelView: View {
             .keyboardShortcut("q", modifiers: .command)
             .help("Quit Nits (Command-Q)")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
     }
 
     private var versionLabel: some View {
         Text(verbatim: "Version \(AppVersion.display)")
-            .font(.caption)
+            .font(.caption2)
             .foregroundStyle(.tertiary)
             .lineLimit(1)
             .accessibilityIdentifier("appVersionLabel")
-    }
-}
-
-private struct DisplayRowView: View {
-    let display: ConnectedDisplay
-    let model: DisplayListModel
-    let brightness: BrightnessManager
-
-    private var canTurnOffBuiltIn: Bool {
-        model.builtInDisplay.canDisableBuiltIn
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            titleRow
-            modeLine
-            savedModeLine
-            BrightnessControlView(
-                manager: brightness,
-                displayID: display.displayID,
-                compact: true
-            )
-            controlsRow
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .rowSurface(cornerRadius: 12)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var titleRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(display.name)
-                .font(.headline)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .layoutPriority(1)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 4)
-            if display.isMain {
-                BadgeView(text: "Main")
-            }
-            if display.identity.isBuiltin {
-                BadgeView(text: "Built-in")
-                Button {
-                    Task { await model.builtInDisplay.toggleBuiltIn() }
-                } label: {
-                    Image(systemName: "laptopcomputer.slash")
-                }
-                .buttonStyle(.borderless)
-                .help(
-                    canTurnOffBuiltIn
-                        ? "Turn off the built-in display"
-                        : "Connect an external display to turn off the built-in display."
-                )
-                .accessibilityLabel("Turn off the built-in display")
-                .disabled(!canTurnOffBuiltIn)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var modeLine: some View {
-        if let mode = display.currentMode {
-            HStack(spacing: 6) {
-                Image(systemName: mode.isHiDPI ? "rectangle.inset.filled" : "rectangle")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text(mode.resolutionLabel)
-                if let refresh = mode.refreshLabel {
-                    Text("·")
-                        .foregroundStyle(.secondary)
-                    Text(refresh)
-                }
-            }
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondary)
-        } else {
-            Label("Mode unavailable", systemImage: "exclamationmark.triangle")
-                .font(.subheadline)
-                .foregroundStyle(.orange)
-        }
-    }
-
-    @ViewBuilder
-    private var savedModeLine: some View {
-        if model.memory.isRemembering(display.identity),
-           let saved = model.memory.savedMode(for: display.identity) {
-            if let refresh = saved.refreshLabel {
-                Text("Saved: \(saved.resolutionLabel) · \(refresh)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Saved: \(saved.resolutionLabel)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var controlsRow: some View {
-        HStack(spacing: 12) {
-            ResolutionQuickPicker(display: display, model: model)
-
-            if model.resolution.availableHiddenMode(for: display) != nil {
-                Button {
-                    Task { await model.resolution.applyHiddenHiDPI(for: display) }
-                } label: {
-                    Label("HiDPI", systemImage: "sparkles")
-                }
-                .buttonStyle(.borderless)
-                .help("Apply the hidden HiDPI mode now")
-                .disabled(model.resolution.isBusy)
-            }
-
-            Spacer()
-
-            if model.resolution.busyDisplayID == display.displayID {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel("Applying display change")
-            }
-        }
-        .font(.caption)
     }
 }

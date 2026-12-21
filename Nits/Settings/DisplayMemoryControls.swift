@@ -7,7 +7,7 @@ struct DisplayMemoryControls: View {
     let display: ConnectedDisplay
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Toggle(
                 "Remember this display's mode",
                 isOn: Binding(
@@ -16,6 +16,10 @@ struct DisplayMemoryControls: View {
                 )
             )
             .help("Reapply the current resolution, refresh rate, and HiDPI choice when this display reconnects.")
+
+            Text("Reapplies the saved resolution, refresh rate, and HiDPI choice when this display reconnects.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
             if manager.ambiguousKeys.contains(display.identity.persistenceKey) {
                 Label(
@@ -37,14 +41,20 @@ struct DisplayMemoryControls: View {
 
     @ViewBuilder
     private func savedModeLabel(_ saved: SavedDisplayMode) -> some View {
-        if let refresh = saved.refreshLabel {
-            Text("Saved: \(saved.resolutionLabel) · \(refresh)")
-                .font(.caption)
+        HStack(spacing: 6) {
+            Image(systemName: "bookmark.fill")
+                .font(.system(size: 9))
                 .foregroundStyle(.secondary)
-        } else {
-            Text("Saved: \(saved.resolutionLabel)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            if let refresh = saved.refreshLabel {
+                Text("Saved: \(saved.resolutionLabel) · \(refresh)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Saved: \(saved.resolutionLabel)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

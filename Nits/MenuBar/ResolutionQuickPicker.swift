@@ -29,6 +29,7 @@ struct ResolutionQuickPicker: View {
         } label: {
             Label("Resolution", systemImage: "rectangle.on.rectangle")
         }
+        .fixedSize()
         .disabled(model.resolution.isBusy || groups.isEmpty)
         .help("Change resolution and refresh rate")
         .accessibilityLabel(Text("Resolution and refresh rate for \(display.name)"))

@@ -11,12 +11,16 @@ struct DisplaysSettingsView: View {
             ResolutionStatusView()
 
             if model.displays.isEmpty {
-                Section("Connected Displays") {
-                    ContentUnavailableView(
-                        "No Displays",
-                        systemImage: "display.trianglebadge.exclamationmark",
-                        description: Text("Connect a display to configure brightness, resolution, and HiDPI.")
-                    )
+                Section {
+                    ContentUnavailableView {
+                        Label("No Displays", systemImage: "display.trianglebadge.exclamationmark")
+                    } description: {
+                        Text("Connect a display to configure brightness, resolution, and HiDPI.")
+                    } actions: {
+                        Button("Refresh") {
+                            model.refresh()
+                        }
+                    }
                     .frame(maxWidth: .infinity)
                 }
             } else {
@@ -24,8 +28,6 @@ struct DisplaysSettingsView: View {
                     Section {
                         DisplayDetailView(display: display, brightness: brightness)
                         DisplayMemoryControls(manager: model.memory, display: display)
-                    } header: {
-                        Text(display.name)
                     }
                 }
             }
@@ -53,38 +55,67 @@ private struct DisplayDetailView: View {
     let brightness: BrightnessManager
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                if display.isMain {
-                    BadgeView(text: "Main")
-                }
-                if display.identity.isBuiltin {
-                    BadgeView(text: "Built-in")
-                }
-                Spacer()
-                modeSummary
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            header
 
             ResolutionControls(display: display)
 
             BrightnessControlView(manager: brightness, displayID: display.displayID)
 
-            LabeledContent("Identity") {
-                Text(display.identity.persistenceKey)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.tertiary)
-                    .textSelection(.enabled)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-
-            LabeledContent("Hardware") {
-                Text(verbatim: "Vendor \(display.identity.vendor) · Model \(display.identity.model) · \(display.modes.count) modes")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    infoRow(label: "Identity", value: display.identity.persistenceKey, monospaced: true)
+                    infoRow(
+                        label: "Hardware",
+                        value: "Vendor \(display.identity.vendor) · Model \(display.identity.model) · \(display.modes.count) modes",
+                        monospaced: false
+                    )
+                }
+                .padding(.top, 8)
+            } label: {
+                Label("Display details", systemImage: "info.circle")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            IconTile(systemImage: display.identity.isBuiltin ? "laptopcomputer" : "display", size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(display.name)
+                        .font(.title3.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if display.isMain {
+                        BadgeView(text: "Main", style: .accent)
+                    }
+                    if display.identity.isBuiltin {
+                        BadgeView(text: "Built-in")
+                    }
+                }
+                modeSummary
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func infoRow(label: LocalizedStringKey, value: String, monospaced: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 64, alignment: .leading)
+            Text(verbatim: value)
+                .font(monospaced ? .caption.monospaced() : .caption)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+        }
     }
 
     @ViewBuilder
@@ -94,7 +125,7 @@ private struct DisplayDetailView: View {
                 Text(mode.resolutionLabel)
                 if let refresh = mode.refreshLabel {
                     Text("·")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.tertiary)
                     Text(refresh)
                 }
             }

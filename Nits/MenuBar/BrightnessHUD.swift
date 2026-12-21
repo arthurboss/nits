@@ -66,7 +66,7 @@ final class BrightnessHUDController {
         if let panel { return panel }
         let hosting = NSHostingController(rootView: BrightnessHUDView(model: model))
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 260, height: 92),
+            contentRect: NSRect(x: 0, y: 0, width: 284, height: 100),
             styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: false
@@ -99,30 +99,39 @@ private struct BrightnessHUDView: View {
 
     var body: some View {
         let state = model.state
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: icon(for: state))
-                    .font(.system(size: 20, weight: .medium))
+                    .font(.system(size: 18, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
+                    .frame(width: 36, height: 36)
+                    .background(
+                        Color.primary.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: state?.name ?? String(localized: "Brightness"))
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                     Text(verbatim: detail(for: state))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Text("\(state?.percentage ?? 0)%")
-                    .font(.title3.monospacedDigit().weight(.medium))
+                    .font(.title2.monospacedDigit().weight(.semibold))
             }
-            ProgressView(value: state?.combined ?? 0, total: 1)
-                .tint(.primary)
+            hudBar(state?.combined ?? 0)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(width: 260, height: 92)
-        .floatingSurface(cornerRadius: 18)
+        .padding(.vertical, 14)
+        .frame(width: 284, height: 100)
+        .floatingSurface(cornerRadius: 22)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         // The HUD mirrors the slider; animating digits or the progress bar
@@ -130,6 +139,20 @@ private struct BrightnessHUDView: View {
         .transaction { transaction in
             transaction.animation = nil
         }
+    }
+
+    private func hudBar(_ value: Double) -> some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.primary.opacity(0.12))
+                Capsule()
+                    .fill(Color.primary.opacity(0.78))
+                    .frame(width: proxy.size.width * min(max(value, 0), 1))
+            }
+        }
+        .frame(height: 5)
+        .accessibilityHidden(true)
     }
 
     private func icon(for state: DisplayBrightnessState?) -> String {

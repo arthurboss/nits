@@ -11,45 +11,71 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Startup") {
-                Toggle(
-                    "Launch Nits at login",
-                    isOn: Binding(
-                        get: { launchAtLoginEnabled },
-                        set: { newValue in
-                            launchAtLoginEnabled = newValue
-                            updateLaunchAtLogin(newValue)
-                        }
+            Section {
+                settingsRow(
+                    icon: "power",
+                    title: "Launch Nits at login",
+                    subtitle: "Start automatically when you sign in to this Mac."
+                ) {
+                    Toggle(
+                        "Launch Nits at login",
+                        isOn: Binding(
+                            get: { launchAtLoginEnabled },
+                            set: { newValue in
+                                launchAtLoginEnabled = newValue
+                                updateLaunchAtLogin(newValue)
+                            }
+                        )
                     )
-                )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
 
                 if requiresApproval {
-                    LabeledContent("Approval required in System Settings") {
+                    HStack(spacing: 12) {
+                        IconTile(systemImage: "checkmark.shield", tint: .orange, size: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Approval required in System Settings")
+                                .font(.body.weight(.medium))
+                            Text("Allow Nits in Login Items, then return here.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
                         Button("Open Login Items…") {
                             launchAtLogin.openLoginItemsSettings()
                         }
                     }
                 }
 
-                Text("Nits lives in the menu bar and starts without a Dock icon. Closing this window keeps Nits running; quit from the menu bar panel or press Command Q.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Label(
+                    "Nits lives in the menu bar and starts without a Dock icon. Closing this window keeps Nits running; quit from the menu bar panel or press Command Q.",
+                    systemImage: "info.circle"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } header: {
+                Text("Startup")
             }
 
-            Section("Updates") {
-                LabeledContent("Version") {
-                    Text(verbatim: AppVersion.display)
+            Section {
+                settingsRow(
+                    icon: "shippingbox",
+                    title: "Version",
+                    subtitle: versionSubtitle
+                ) {
+                    Button("Check for Updates…") {
+                        UpdaterController.shared.checkForUpdates()
+                    }
+                    .disabled(!UpdaterController.shared.canCheckForUpdates)
                 }
-
-                Button("Check for Updates…") {
-                    UpdaterController.shared.checkForUpdates()
-                }
-                .disabled(!UpdaterController.shared.canCheckForUpdates)
-
-                if !UpdaterController.shared.canCheckForUpdates {
+            } header: {
+                Text("Updates")
+            } footer: {
+                if UpdaterController.shared.canCheckForUpdates {
+                    Text("Nits checks for updates once a day and installs them securely with Sparkle.")
+                } else {
                     Text("Update checks are available in official builds.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -70,6 +96,31 @@ struct GeneralSettingsView: View {
                 refresh()
             }
         }
+    }
+
+    private var versionSubtitle: LocalizedStringKey {
+        "Nits \(AppVersion.display)"
+    }
+
+    private func settingsRow<Accessory: View>(
+        icon: String,
+        title: LocalizedStringKey,
+        subtitle: LocalizedStringKey,
+        @ViewBuilder accessory: () -> Accessory
+    ) -> some View {
+        HStack(spacing: 12) {
+            IconTile(systemImage: icon, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body.weight(.medium))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            accessory()
+        }
+        .padding(.vertical, 2)
     }
 
     private func refresh() {

@@ -10,7 +10,7 @@ struct ResolutionControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ModeSelectionControls(display: display)
-            Divider()
+            Divider().opacity(0.6)
             HiDPIControls(display: display)
         }
     }
@@ -106,15 +106,13 @@ private struct ModeSelectionControls: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if groups.isEmpty {
                 Label("This display reports no usable modes.", systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(.orange)
             } else {
-                HStack {
-                    Text("Resolution")
-                        .frame(width: 92, alignment: .leading)
+                LabeledContent("Resolution") {
                     Picker("Resolution", selection: $selectedGroupID) {
                         ForEach(groups) { group in
                             Text(group.label).tag(Optional(group.id))
@@ -126,9 +124,7 @@ private struct ModeSelectionControls: View {
                 }
 
                 if let group = selectedGroup, group.refreshValues.count > 1 {
-                    HStack {
-                        Text("Refresh rate")
-                            .frame(width: 92, alignment: .leading)
+                    LabeledContent("Refresh rate") {
                         Picker("Refresh rate", selection: $selectedRefresh) {
                             ForEach(group.refreshValues, id: \.self) { refresh in
                                 Text(group.refreshLabel(refresh)).tag(Optional(refresh))
@@ -141,13 +137,15 @@ private struct ModeSelectionControls: View {
                 }
             }
 
-            HStack {
+            HStack(spacing: 10) {
                 currentLine
-                Spacer()
+                Spacer(minLength: 8)
                 Button("Apply") {
                     guard let matchedMode else { return }
                     Task { await model.resolution.apply(matchedMode, to: display) }
                 }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
                 .disabled(!canApply)
                 .help("Apply the selected resolution and refresh rate")
                 .accessibilityLabel("Apply resolution")
@@ -210,15 +208,13 @@ private struct HiDPIControls: View {
     private var hiddenMode: ModeDescriptor? { model.resolution.availableHiddenMode(for: display) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
                 Label("HiDPI", systemImage: "sparkles")
                     .font(.headline)
                 Spacer()
                 if isManaged {
-                    Text("Override installed")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    BadgeView(text: "Override installed", style: .accent)
                 }
             }
 
@@ -260,14 +256,18 @@ private struct HiDPIControls: View {
             }
 
             if let hiddenMode {
-                Button("Apply HiDPI now") {
-                    Task { await model.resolution.applyHiddenHiDPI(for: display) }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Button("Apply HiDPI now") {
+                        Task { await model.resolution.applyHiddenHiDPI(for: display) }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(model.resolution.isBusy)
+                    .help("Apply the already-available hidden HiDPI mode without administrator access")
+                    Text("A hidden \(hiddenMode.resolutionLabel) mode is already available; applying it does not need administrator access.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(model.resolution.isBusy)
-                .help("Apply the already-available hidden HiDPI mode without administrator access")
-                Text("A hidden \(hiddenMode.resolutionLabel) mode is already available; applying it does not need administrator access.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
 
             DisclosureGroup("Custom resolution override…", isExpanded: $showCustomEditor) {
@@ -405,23 +405,22 @@ struct ResolutionStatusView: View {
 
     var body: some View {
         if let error = model.resolution.errorMessage {
-            messageRow(error, systemImage: "exclamationmark.triangle", tint: .red)
+            messageRow(error, systemImage: "exclamationmark.triangle.fill", isError: true)
         } else if let status = model.resolution.statusMessage {
-            messageRow(status, systemImage: "checkmark.circle", tint: .secondary)
+            messageRow(status, systemImage: "checkmark.circle.fill", isError: false)
         }
     }
 
-    private func messageRow(_ message: String, systemImage: String, tint: Color) -> some View {
+    private func messageRow(_ message: String, systemImage: String, isError: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Label {
-                Text(verbatim: message)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: systemImage)
-            }
-            .foregroundStyle(tint)
-            .font(.caption)
-            .textSelection(.enabled)
+            Image(systemName: systemImage)
+                .font(.caption)
+                .foregroundStyle(isError ? Color.red : Color.green)
+            Text(verbatim: message)
+                .font(.caption)
+                .foregroundStyle(isError ? Color.red : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
 
             Spacer(minLength: 4)
 
@@ -434,5 +433,11 @@ struct ResolutionStatusView: View {
             .foregroundStyle(.secondary)
             .accessibilityLabel("Dismiss message")
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            (isError ? Color.red : Color.primary).opacity(isError ? 0.08 : 0.045),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
     }
 }

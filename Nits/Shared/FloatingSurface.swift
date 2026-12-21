@@ -32,7 +32,14 @@ struct FloatingSurface: ViewModifier {
         if contrast == .increased {
             shape.strokeBorder(Color.primary.opacity(0.35), lineWidth: 1)
         } else {
-            shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [Color.white.opacity(0.32), Color.primary.opacity(0.06)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 0.75
+            )
         }
     }
 }
@@ -49,12 +56,27 @@ struct RowSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(Color.primary.opacity(0.045), in: shape)
+            .background(
+                shape.fill(
+                    LinearGradient(
+                        colors: [Color.primary.opacity(0.055), Color.primary.opacity(0.035)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            )
             .overlay {
                 if contrast == .increased {
                     shape.strokeBorder(Color.primary.opacity(0.28), lineWidth: 1)
                 } else {
-                    shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [Color.primary.opacity(0.12), Color.primary.opacity(0.05)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
                 }
             }
     }
