@@ -10,10 +10,14 @@ enum StatusItemIcon {
     static let symbolName = "display"
 
     static func image(updateAvailable: Bool) -> NSImage? {
+        // Without an explicit symbol configuration the status bar gets an
+        // NSSymbolImageRep that it fails to rasterize, leaving a blank but
+        // reserved slot that cannot be clicked.
+        let configuration = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
         guard let symbol = NSImage(
             systemSymbolName: symbolName,
             accessibilityDescription: accessibilityDescription(updateAvailable: false)
-        ) else {
+        )?.withSymbolConfiguration(configuration) else {
             return nil
         }
 

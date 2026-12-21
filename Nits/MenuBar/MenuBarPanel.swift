@@ -53,12 +53,14 @@ final class MenuBarPanel: NSPanel {
     /// Places the panel under the status item, kept inside the screen's visible
     /// frame so it never hangs off an edge on small or multi-display setups.
     func positionBelow(buttonRect: NSRect, screen: NSScreen?) {
-        let size = Self.panelSize
         let visible = (screen ?? NSScreen.main)?.visibleFrame ?? buttonRect
-        let margin: CGFloat = 8
-        let maxX = visible.maxX - size.width - margin
-        let x = min(max(buttonRect.midX - size.width / 2, visible.minX + margin), maxX)
-        let y = max(buttonRect.minY - size.height - 6, visible.minY + margin)
-        setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        setFrame(
+            MenuBarPanelPlacement.frame(
+                buttonRect: buttonRect,
+                visibleFrame: visible,
+                panelSize: Self.panelSize
+            ),
+            display: true
+        )
     }
 }
