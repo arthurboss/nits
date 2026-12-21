@@ -3,6 +3,20 @@
     <channel>
         <title>Nits</title>
         <item>
+            <title>0.2.5</title>
+            <pubDate>Mon, 21 Dec 2026 21:33:59 +0100</pubDate>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>0.2.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.2.5.zip" length="2836496" type="application/octet-stream" sparkle:edSignature="Bm/0Crv8GphoRb1e72lAWi3d+y7HSWV0yrUL4LMDvmKwgpw9tfVj01tafjISp1f9Blm3IApJX6QbEBEBYasIBQ=="/>
+            <sparkle:deltas>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits9-8.delta" sparkle:deltaFrom="8" length="1650" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="hKQhEz/OVN6RBWEolGchnf+xfjQFWcDppvTIK9MDDBG5uvaA8UbzDkvgwdA17qbEEHLpCgoeIPFPxQm4sb8rDQ=="/>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits9-7.delta" sparkle:deltaFrom="7" length="232430" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="Pt8lCUPVN6poYcrAAW/ZpvYJUcMp/IVBtj9Gfz0dSSKowQZkuZ/67Cm8HBLo146W1+knRvVxU77B+wj3u2+NDQ=="/>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits9-6.delta" sparkle:deltaFrom="6" length="245874" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="/aSoXfKpg2/aCBvP9Gar9kljfv7l+nVXXY+PKm2k75EQpVp9an6bJ262GDapIYyDHoAw3eQ5rCR4d9QRfHIxDA=="/>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits9-5.delta" sparkle:deltaFrom="5" length="408258" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="5zLymefouUSBA3/s8LZTgXQ853LWkaZ7DAPHHmiGoIqTVRe8AgU0/S0105VOsO36ZNb8sQx93KBN8eqTml4cCw=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.2.4</title>
             <pubDate>Mon, 21 Dec 2026 20:30:54 +0100</pubDate>
             <sparkle:version>8</sparkle:version>
@@ -25,17 +39,6 @@
             <sparkle:deltas>
                 <enclosure url="https://arthurboss.github.io/nits/updates/Nits7-6.delta" sparkle:deltaFrom="6" length="159226" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="6MpiJUIii4kHspplQ/FINctI84MK573WeAW2zAKhuf4NfxpWX243C3Jny5yAtGlyb7onRpg7T5gjNX1f1PHgAw=="/>
                 <enclosure url="https://arthurboss.github.io/nits/updates/Nits7-5.delta" sparkle:deltaFrom="5" length="356550" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="KPVJCjcOuvZkXp5YfTbYVSmUPluKIPcnziUZqy2PrE2ttjngfUv5qL13YuTYNfpz5P0TW2yOeUUaTL6+YcD9Aw=="/>
-            </sparkle:deltas>
-        </item>
-        <item>
-            <title>0.2.0</title>
-            <pubDate>Mon, 21 Dec 2026 11:30:13 +0100</pubDate>
-            <sparkle:version>6</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.2.0.zip" length="2804059" type="application/octet-stream" sparkle:edSignature="LvqB4NXVtZPgn6sAH0xVV1U+TD9y/buEtaZa5WC9l41T0K8MmWNUrzMK1Iosv9n4LAWlk6BR+mtOPtWIeKP0Cg=="/>
-            <sparkle:deltas>
-                <enclosure url="https://arthurboss.github.io/nits/updates/Nits6-5.delta" sparkle:deltaFrom="5" length="344910" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="lOnAcyAW3EMHBTu2DJAxESny1gZpTJphAQyKREMsykF/WEVL4IiHP2zv9cvo2j3BRcjsQ3pCWSPHytSeQtnVDA=="/>
             </sparkle:deltas>
         </item>
     </channel>
