@@ -63,7 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.resolution.ddcQuiesce = quiesce
         model.resolution.ddcResume = resume
 
-        statusItemController = StatusItemController(model: model, brightness: brightness)
+        let statusItemController = StatusItemController(model: model, brightness: brightness)
+        self.statusItemController = statusItemController
+        UpdaterController.shared.onUpdateAvailabilityChange = { [weak statusItemController] available in
+            statusItemController?.setUpdateAvailable(available)
+        }
         model.start()
         Task { await brightness.start() }
         UpdaterController.shared.start()
