@@ -5,6 +5,7 @@ struct GeneralSettingsView: View {
     private let launchAtLogin = LaunchAtLogin()
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(BrightnessKeyMonitor.self) private var brightnessKeys
     @State private var launchAtLoginEnabled = false
     @State private var errorMessage: String?
 
@@ -38,6 +39,19 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
             } header: {
                 Text("Startup")
+            }
+
+            Section {
+                BrightnessKeyAccessRow(monitor: brightnessKeys)
+
+                Label(
+                    "Accessibility access lets Nits use its own 2% steps. Nits is ad-hoc signed, so macOS may ask you to re-enable it after an update.",
+                    systemImage: "info.circle"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } header: {
+                Text("Keyboard")
             }
 
             Section {

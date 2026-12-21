@@ -143,6 +143,28 @@ public final class BrightnessManager {
         states.first { $0.displayID == displayID }
     }
 
+    /// Display the keyboard brightness keys should move: the built-in panel
+    /// when it is present, otherwise the main display. nil when neither can be
+    /// adjusted, which lets the system keep handling the keys.
+    public var keyTargetDisplayID: CGDirectDisplayID? {
+        if let builtIn = states.first(where: { $0.isBuiltin && $0.canAdjust }) {
+            return builtIn.displayID
+        }
+        let main = CGMainDisplayID()
+        guard let state = state(for: main), state.canAdjust else { return nil }
+        return main
+    }
+
+    /// Moves the keyboard target by exactly one 2% step. The existing curve
+    /// applies hardware and gamma, and `onBrightnessChange` shows the HUD.
+    public func stepForBrightnessKey(_ direction: BrightnessKeyDirection) {
+        guard let displayID = keyTargetDisplayID,
+              let state = state(for: displayID)
+        else { return }
+        let next = BrightnessKeyStepper.next(from: state.combined, direction: direction)
+        setCombined(next, for: displayID)
+    }
+
     // MARK: - DDC quiescing
 
     /// Parks DDC/I2C traffic while another component runs a display transaction.

@@ -9,6 +9,7 @@ struct NitsApp: App {
             SettingsView()
                 .environment(appDelegate.model)
                 .environment(appDelegate.brightness)
+                .environment(appDelegate.brightnessKeys)
         }
     }
 }

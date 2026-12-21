@@ -5,15 +5,25 @@ import NitsPlatform
 final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
     private let panel: MenuBarPanel
+    private let brightnessKeys: BrightnessKeyMonitor
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
     private var escapeMonitor: Any?
     private var updateAvailable = false
     private var lastStatusItemFrame: NSRect?
 
-    init(model: DisplayListModel, brightness: BrightnessManager) {
+    init(
+        model: DisplayListModel,
+        brightness: BrightnessManager,
+        brightnessKeys: BrightnessKeyMonitor
+    ) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        panel = MenuBarPanel(model: model, brightness: brightness)
+        self.brightnessKeys = brightnessKeys
+        panel = MenuBarPanel(
+            model: model,
+            brightness: brightness,
+            brightnessKeys: brightnessKeys
+        )
         super.init()
 
         if let button = statusItem.button {
@@ -58,6 +68,8 @@ final class StatusItemController: NSObject {
             panel.makeKey()
             return
         }
+        // The user may have granted Accessibility since the last poll.
+        brightnessKeys.refreshTrust()
         // The status item stays clickable while the app is hidden, but the
         // panel lives in a hidden app's window list. Unhide so showing works.
         NSApp.unhide(nil)

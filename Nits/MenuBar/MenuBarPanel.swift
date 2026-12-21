@@ -14,11 +14,16 @@ final class MenuBarPanel: NSPanel {
     private var anchor: (buttonRect: NSRect, screen: NSScreen?)?
     private var measuredHeight: CGFloat = fallbackSize.height
 
-    init(model: DisplayListModel, brightness: BrightnessManager) {
+    init(
+        model: DisplayListModel,
+        brightness: BrightnessManager,
+        brightnessKeys: BrightnessKeyMonitor
+    ) {
         hosting = NSHostingView(
             rootView: MenuBarPanelView(
                 model: model,
                 brightness: brightness,
+                brightnessKeys: brightnessKeys,
                 maxContentHeight: Self.maxContentHeight
             )
         )
@@ -45,6 +50,7 @@ final class MenuBarPanel: NSPanel {
         hosting.rootView = MenuBarPanelView(
             model: model,
             brightness: brightness,
+            brightnessKeys: brightnessKeys,
             maxContentHeight: Self.maxContentHeight,
             closePanel: { [weak self] in self?.dismissPanel() },
             onHeightChange: { [weak self] height in

@@ -5,6 +5,7 @@ import NitsPlatform
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = DisplayListModel()
     let brightness = BrightnessManager()
+    let brightnessKeys = BrightnessKeyMonitor()
     private let singleInstance = SingleInstanceGuard()
     private let launchAtLogin = LaunchAtLogin()
     private var isPrimaryInstance = false
@@ -65,13 +66,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.resolution.ddcQuiesce = quiesce
         model.resolution.ddcResume = resume
 
-        let statusItemController = StatusItemController(model: model, brightness: brightness)
+        let statusItemController = StatusItemController(
+            model: model,
+            brightness: brightness,
+            brightnessKeys: brightnessKeys
+        )
         self.statusItemController = statusItemController
         UpdaterController.shared.onUpdateAvailabilityChange = { [weak statusItemController] available in
             statusItemController?.setUpdateAvailable(available)
         }
         model.start()
         Task { await brightness.start() }
+
+        // With Accessibility access the tap applies 2% steps itself; without
+        // it macOS keeps handling the keys and Nits adopts the 16 levels.
+        // `canStep` keeps keys with no adjustable display passing through.
+        brightnessKeys.canStep = { [weak brightness] in
+            brightness?.keyTargetDisplayID != nil
+        }
+        brightnessKeys.onStep = { [weak brightness] direction in
+            brightness?.stepForBrightnessKey(direction)
+        }
+        brightnessKeys.start()
+
         UpdaterController.shared.start()
 
         dismissRestoredWindows()
@@ -84,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         hud?.hide()
+        brightnessKeys.stop()
         brightness.stop()
         model.prepareForTermination()
         model.stop()

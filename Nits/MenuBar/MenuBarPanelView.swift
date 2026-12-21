@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuBarPanelView: View {
     var model: DisplayListModel
     var brightness: BrightnessManager
+    var brightnessKeys: BrightnessKeyMonitor
     var maxContentHeight: CGFloat
     var closePanel: () -> Void = {}
     var onHeightChange: (CGFloat) -> Void = { _ in }
@@ -27,6 +28,10 @@ struct MenuBarPanelView: View {
             content
             messageArea
 
+            panelDivider
+            BrightnessKeyAccessRow(monitor: brightnessKeys, style: .panel)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
             panelDivider
             footer
         }
