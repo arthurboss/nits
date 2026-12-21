@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-21
+
+### Fixed
+
+- The menu bar icon stays visible and clickable after launch. The restored-window cleanup was closing the status bar window, which left a blank slot and made the app reachable only from Spotlight. The app stays in the menu bar until Quit is chosen from its panel.
+
 ## [0.1.3] - 2026-12-21
 
 ### Added
@@ -60,7 +66,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Other tools holding the DDC user client (for example BetterDisplay) can block DDC traffic.
 - A virtual-display mirror fallback for panels beyond the WindowServer HiDPI cap is deferred past 1.0.
 
-[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/arthurboss/nits/releases/tag/v0.1.4
 [0.1.3]: https://github.com/arthurboss/nits/releases/tag/v0.1.3
 [0.1.2]: https://github.com/arthurboss/nits/releases/tag/v0.1.2
 [0.1.1]: https://github.com/arthurboss/nits/releases/tag/v0.1.1
