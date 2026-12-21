@@ -37,7 +37,7 @@ final class MenuBarPanel: NSPanel {
         collectionBehavior = [.auxiliary, .moveToActiveSpace, .fullScreenAuxiliary]
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = false
+        hasShadow = true
 
         hosting.translatesAutoresizingMaskIntoConstraints = true
         hosting.autoresizingMask = [.width, .height]

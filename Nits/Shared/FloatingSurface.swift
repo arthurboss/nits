@@ -35,11 +35,11 @@ struct FloatingSurface: ViewModifier {
         } else {
             shape.strokeBorder(
                 LinearGradient(
-                    colors: [Color.white.opacity(0.32), Color.primary.opacity(0.06)],
+                    colors: [Color.primary.opacity(0.16), Color.primary.opacity(0.24)],
                     startPoint: .top,
                     endPoint: .bottom
                 ),
-                lineWidth: 0.75
+                lineWidth: 1
             )
         }
     }
