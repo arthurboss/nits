@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- Redesigned menu bar panel with collapsible per-display cards, a compact footer for Settings, version, and Quit, and dynamic height that scrolls once content exceeds the panel limit.
+- Redesigned brightness HUD and Settings with shared glass surfaces, slider rows, badges, and icon tiles that follow Reduce Transparency and Increase Contrast.
+
+### Changed
+
+- Menu bar panel uses a borderless Liquid Glass surface with a visible border and rounded window shadow, and all expanded card buttons share the same regular control size.
+
+### Fixed
+
+- Blackout is disabled when no other visible display remains, and the manager refuses the action, so a single-screen Mac cannot black itself out. The built-in display help text and how-to guide explain the requirement.
+- Menu bar panel footer stays fully visible in collapsed, expanded, and scrolling states, and the titlebar strip and clipped glass shadow no longer appear behind the panel.
+
 ## [0.1.4] - 2026-12-21
 
 ### Fixed
