@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
+### Added
+
+- App version shown in the menu bar panel footer.
+- Update-available dot on the menu bar icon, driven by Sparkle delegate callbacks, with daily automatic update checks enabled.
+- Brightness HUD now updates in real time: state is published before hardware/gamma work, the HUD view is stable per panel, and system brightness changes from keyboard, Control Center, and System Settings are observed via DisplayServices notifications.
+- Menu bar panel placement and hit-testing helpers in NitsPlatform with tests.
+
+### Fixed
+
+- Clicking the menu bar icon no longer intermittently fails to open the panel: the global dismiss monitor runs only while the panel is visible, hit-tests synchronously and ignores status item and panel clicks, and the status item symbol uses an explicit symbol configuration so the slot renders and accepts clicks.
+- Panel positioning clamps correctly near screen edges.
+
 ## [0.1.2] - 2026-12-21
 
 ### Fixed
@@ -46,7 +60,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Other tools holding the DDC user client (for example BetterDisplay) can block DDC traffic.
 - A virtual-display mirror fallback for panels beyond the WindowServer HiDPI cap is deferred past 1.0.
 
-[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/arthurboss/nits/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/arthurboss/nits/releases/tag/v0.1.3
 [0.1.2]: https://github.com/arthurboss/nits/releases/tag/v0.1.2
 [0.1.1]: https://github.com/arthurboss/nits/releases/tag/v0.1.1
 [0.1.0]: https://github.com/arthurboss/nits/releases/tag/v0.1.0
