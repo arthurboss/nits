@@ -30,9 +30,13 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Arthur Boss. MIT licensed.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>SUFeedURL</key>
 	<string>https://arthurboss.github.io/nits/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>pUcm9SHcV7fPIHl9cR/UsqZm5t5IV2DZXMKqS0YqD1Y=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

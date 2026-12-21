@@ -8,6 +8,7 @@ final class StatusItemController: NSObject {
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
     private var escapeMonitor: Any?
+    private var updateAvailable = false
 
     init(model: DisplayListModel, brightness: BrightnessManager) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -15,14 +16,9 @@ final class StatusItemController: NSObject {
         super.init()
 
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "display", accessibilityDescription: "Nits")
-            image?.isTemplate = true
-            button.image = image
+            applyIcon(to: button, updateAvailable: false)
             button.target = self
             button.action = #selector(togglePanel(_:))
-            button.toolTip = "Nits"
-            button.setAccessibilityLabel("Nits")
-            button.setAccessibilityHelp("Open the Nits display panel")
         }
 
         panel.onDismiss = { [weak self] in self?.hidePanel() }
@@ -34,6 +30,26 @@ final class StatusItemController: NSObject {
                 self?.hidePanel()
             }
         }
+    }
+
+    /// Shows or hides the update-available dot on the status item.
+    func setUpdateAvailable(_ available: Bool) {
+        guard updateAvailable != available else { return }
+        updateAvailable = available
+        guard let button = statusItem.button else { return }
+        applyIcon(to: button, updateAvailable: available)
+    }
+
+    private func applyIcon(to button: NSStatusBarButton, updateAvailable: Bool) {
+        let description = StatusItemIcon.accessibilityDescription(updateAvailable: updateAvailable)
+        button.image = StatusItemIcon.image(updateAvailable: updateAvailable)
+        button.toolTip = description
+        button.setAccessibilityLabel(description)
+        button.setAccessibilityHelp(
+            updateAvailable
+                ? "Open the Nits display panel. A new version of Nits is available."
+                : "Open the Nits display panel"
+        )
     }
 
     @objc private func togglePanel(_ sender: Any?) {
