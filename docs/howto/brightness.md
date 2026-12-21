@@ -1,13 +1,17 @@
 # Brightness, blackout, and panel off
 
-Nits controls brightness per display. The slider combines two mechanisms: the display's own brightness control where one exists, and a software dimming layer for the rest of the range. This guide explains what each step does, why "0" is not always the same as "off", and how to recover if a display becomes too dark.
+Nits controls brightness per display. The slider combines two mechanisms: the display's own brightness control where one exists, and a gamma trim that fills the gaps between hardware levels. This guide explains what each step does, why "0" is not always the same as "off", and how to recover if a display becomes too dark.
 
 ## The combined brightness control
 
-Moving the slider down does two things in order:
+The slider moves in 2% steps. It combines two mechanisms:
 
-1. **Hardware brightness** is lowered first. For the built-in display and Apple displays, Nits uses the system display service. For external monitors it sends DDC/CI commands over the display cable.
-2. **Software dimming** takes over once hardware brightness reaches its minimum. Nits scales the display's gamma table down until it reaches black.
+1. **Hardware brightness.** For the built-in display and Apple displays, Nits uses the system display service, which exposes 16 backlight levels. For external monitors it sends DDC/CI brightness values, which are whole percentages.
+2. **Gamma trim.** The built-in panel cannot dim smoothly between its 16 hardware levels, so Nits scales the display's gamma table to fill the gaps. On a DDC monitor every 2% slider step lands on a 1% hardware level, so no trim is needed there.
+
+On the built-in display the lowest hardware level is the dimmest level at which the backlight is still on, not off. Nits never selects hardware zero while the slider is above zero, so 20% is a dim but visible screen rather than a black one. The gamma trim scales each hardware level down to the requested percentage. The bottom of the slider is the exception: the gamma table is set to zero (software blackout) and the backlight stays on.
+
+The slider advances evenly by 2%, the low end no longer goes black early, and the screen changes smoothly even though the panel has only 16 hardware steps.
 
 The slider is per display. Each display remembers its own level.
 
@@ -23,8 +27,8 @@ Nits never claims a measured 0 nits for blackout, because the backlight remains 
 
 ## How each display type is handled
 
-- **Built-in and Apple displays.** Nits uses the private DisplayServices framework to read and write brightness. This is the same service System Settings uses, so the brightness keys and Nits stay in sync.
-- **External displays with DDC/CI.** Nits finds the display's AV service, matches it to the display by EDID vendor, model, and serial number, verifies that the channel answers a VCP `0x10` brightness read, and writes brightness over I2C. It retries failed writes and reads back the result where the monitor allows it. If the channel does not answer, Nits routes the display to software gamma dimming instead of claiming hardware control.
+- **Built-in and Apple displays.** Nits uses the private DisplayServices framework to read and write brightness. This is the same service System Settings uses, so the brightness keys and Nits stay in sync. The service exposes 16 backlight levels; Nits trims gamma between them so the slider stays smooth.
+- **External displays with DDC/CI.** Nits finds the display's AV service, matches it to the display by EDID vendor, model, and serial number, verifies that the channel answers a VCP `0x10` brightness read, and writes whole-percent brightness values over I2C. It retries failed writes and reads back the result where the monitor allows it. If the channel does not answer, Nits routes the display to software gamma dimming instead of claiming hardware control.
 - **DisplayLink, AirPlay, Sidecar, and virtual displays.** These ignore gamma in some configurations. Nits uses a click-through black overlay window on the affected screen instead.
 - **Displays with no controllable brightness.** Software dimming still works, unless the compositor ignores gamma on that path.
 

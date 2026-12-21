@@ -3,54 +3,56 @@ import Foundation
 /// Maps the single user-facing brightness slider onto a hardware level and a
 /// software (gamma) factor.
 ///
-/// Above `softwareStart` the hardware does all of the work; at `softwareStart`
-/// the hardware sits at its floor and below that only the gamma table dims. At
-/// combined 0 the software factor is 0, which callers turn into an all-zero
-/// transfer table (true SDR black, backlight still on).
+/// The slider's effective luminance is `hardware * softwareFactor`. Hardware is
+/// quantized to `hardwareSteps` levels (16 for the built-in panel through
+/// DisplayServices, 100 for DDC). The curve snaps each combined value up to the
+/// next hardware level and trims the gamma table down to the requested value,
+/// so the slider stays smooth between hardware steps. The lowest hardware level
+/// is the dimmest lit level, never zero: at combined 0 the hardware stays at
+/// `1 / hardwareSteps` and the software factor is 0, which callers turn into an
+/// all-zero transfer table (true SDR black, backlight still on).
 public struct BrightnessCurve: Equatable, Sendable {
-    /// Lowest hardware level used while software dimming takes over.
-    public var hardwareMinimum: Double
-    /// Combined position where the hardware reaches `hardwareMinimum`.
-    public var softwareStart: Double
+    /// Number of discrete hardware brightness levels. DisplayServices exposes 16
+    /// on the built-in panel; DDC accepts whole percentages (100 levels).
+    public var hardwareSteps: Int
     /// Number of entries in the gamma tables handed to CoreGraphics.
     public var gammaTableSize: Int
 
-    public init(
-        hardwareMinimum: Double = 0,
-        softwareStart: Double = 0.2,
-        gammaTableSize: Int = 256
-    ) {
-        self.hardwareMinimum = Self.clamp(hardwareMinimum)
-        self.softwareStart = Self.clamp(softwareStart, range: 0.01...1)
+    /// Slider grid. Every user-facing change lands on a 2% step.
+    public static let combinedStep: Double = 0.02
+
+    /// Values that sit on a hardware grid line can come back a few ulps off
+    /// because of binary rounding (for example `0.02 * 100`). Treat anything
+    /// this close to a grid line as being on it.
+    private static let gridTolerance: Double = 0.000_000_001
+
+    public init(hardwareSteps: Int = 16, gammaTableSize: Int = 256) {
+        self.hardwareSteps = max(1, hardwareSteps)
         self.gammaTableSize = max(2, gammaTableSize)
     }
 
+    /// Lowest hardware level that keeps the panel lit.
+    public var hardwareFloor: Double { 1 / Double(hardwareSteps) }
+
     public func position(forCombined value: Double) -> BrightnessPosition {
         let combined = Self.clamp(value)
-        guard combined < softwareStart else {
-            let span = 1 - softwareStart
-            let progress = span > 0 ? (combined - softwareStart) / span : 1
-            let hardware = hardwareMinimum + (1 - hardwareMinimum) * progress
-            return BrightnessPosition(hardware: Self.clamp(hardware), softwareFactor: 1)
-        }
-        let factor = softwareStart > 0 ? combined / softwareStart : 1
-        return BrightnessPosition(
-            hardware: Self.clamp(hardwareMinimum),
-            softwareFactor: Self.clamp(factor)
-        )
+        let steps = Double(hardwareSteps)
+        let gridPosition = (combined * steps - Self.gridTolerance).rounded(.up)
+        let level = Self.clamp(gridPosition / steps, range: hardwareFloor...1)
+        let factor = level > 0 ? Self.clamp(combined / level) : 0
+        return BrightnessPosition(hardware: level, softwareFactor: factor)
     }
 
     /// Inverse of `position(forCombined:)`, used when adopting the brightness a
     /// display reports at launch or after a reconnect.
     public func combined(hardware: Double, softwareFactor: Double) -> Double {
-        let factor = Self.clamp(softwareFactor)
-        if factor < 1 {
-            return Self.clamp(factor * softwareStart)
-        }
-        let headroom = 1 - hardwareMinimum
-        guard headroom > 0 else { return 1 }
-        let progress = Self.clamp((Self.clamp(hardware) - hardwareMinimum) / headroom)
-        return Self.clamp(softwareStart + progress * (1 - softwareStart))
+        Self.clamp(Self.clamp(hardware) * Self.clamp(softwareFactor))
+    }
+
+    /// Snaps a combined value to the 2% slider grid.
+    public static func snapToGrid(_ value: Double) -> Double {
+        let steps = clamp(value) / combinedStep
+        return clamp((steps + gridTolerance).rounded() * combinedStep)
     }
 
     public static func clamp(_ value: Double, range: ClosedRange<Double> = 0...1) -> Double {

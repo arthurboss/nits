@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Brightness now moves in 2% steps. The built-in display's 16 hardware backlight levels are bridged with a gamma trim, so the low end dims smoothly instead of going black at 20%, and hardware zero is never selected while the slider is above zero. DDC monitors map each 2% step to a 1% hardware level.
+
 ## [0.2.1] - 2026-12-21
 
 ### Fixed

@@ -4,45 +4,140 @@ import Testing
 
 @Suite("Brightness curve")
 struct BrightnessCurveTests {
-    private let curve = BrightnessCurve(softwareStart: 0.2, gammaTableSize: 256)
+    private let builtin = BrightnessCurve(hardwareSteps: 16, gammaTableSize: 256)
+    private let ddc = BrightnessCurve(hardwareSteps: 100, gammaTableSize: 256)
 
-    @Test("Hardware spans the upper range down to the software boundary")
-    func hardwareRange() {
-        #expect(curve.position(forCombined: 1) == BrightnessPosition(hardware: 1, softwareFactor: 1))
-        let middle = curve.position(forCombined: 0.6)
-        #expect(abs(middle.hardware - 0.5) < 0.000_001)
-        #expect(middle.softwareFactor == 1)
-        #expect(curve.position(forCombined: 0.2) == BrightnessPosition(hardware: 0, softwareFactor: 1))
+    private func expectPosition(
+        _ position: BrightnessPosition,
+        hardware: Double,
+        factor: Double
+    ) {
+        #expect(abs(position.hardware - hardware) < 0.000_001)
+        #expect(abs(position.softwareFactor - factor) < 0.000_001)
     }
 
-    @Test("Software gamma takes over below the boundary")
-    func softwareRange() {
-        #expect(curve.position(forCombined: 0.1) == BrightnessPosition(hardware: 0, softwareFactor: 0.5))
-        #expect(curve.position(forCombined: 0).softwareFactor == 0)
-        #expect(curve.position(forCombined: 0).isBlackout)
+    @Test("Hardware stays lit for every positive slider value")
+    func hardwareStaysLit() {
+        for curve in [builtin, ddc] {
+            for index in 1...50 {
+                let combined = Double(index) * BrightnessCurve.combinedStep
+                let position = curve.position(forCombined: combined)
+                #expect(position.hardware >= curve.hardwareFloor - 0.000_001)
+                #expect(position.hardware > 0)
+            }
+        }
+    }
+
+    @Test("Hardware levels are multiples of one step")
+    func hardwareGrid() {
+        for curve in [builtin, ddc] {
+            let steps = Double(curve.hardwareSteps)
+            for index in 0...100 {
+                let position = curve.position(forCombined: Double(index) / 100)
+                let grid = position.hardware * steps
+                #expect(abs(grid - grid.rounded()) < 0.000_001)
+                #expect(position.hardware >= curve.hardwareFloor - 0.000_001)
+                #expect(position.hardware <= 1)
+            }
+        }
+    }
+
+    @Test("Built-in 20% and 19% stay visible")
+    func builtinLowEndStaysLit() {
+        expectPosition(builtin.position(forCombined: 0.20), hardware: 0.25, factor: 0.80)
+        expectPosition(builtin.position(forCombined: 0.19), hardware: 0.25, factor: 0.76)
+        #expect(!builtin.position(forCombined: 0.20).isBlackout)
+        #expect(!builtin.position(forCombined: 0.19).isBlackout)
+    }
+
+    @Test("Sixteen-step curve trims gamma between hardware levels")
+    func builtinSteps() {
+        expectPosition(builtin.position(forCombined: 0.20), hardware: 0.25, factor: 0.80)
+        expectPosition(builtin.position(forCombined: 0.22), hardware: 0.25, factor: 0.88)
+        expectPosition(builtin.position(forCombined: 0.26), hardware: 0.3125, factor: 0.832)
+        expectPosition(builtin.position(forCombined: 0.94), hardware: 1, factor: 0.94)
+        expectPosition(builtin.position(forCombined: 1), hardware: 1, factor: 1)
+    }
+
+    @Test("DDC 2% steps land exactly on 1% levels")
+    func ddcSteps() {
+        for index in 1...50 {
+            let combined = Double(index) * BrightnessCurve.combinedStep
+            let position = ddc.position(forCombined: combined)
+            #expect(abs(position.hardware - combined) < 0.000_001)
+            #expect(abs(position.softwareFactor - 1) < 0.000_001)
+        }
+    }
+
+    @Test("Effective brightness equals the slider position")
+    func productIdentity() {
+        for curve in [builtin, ddc] {
+            for index in 0...50 {
+                let combined = Double(index) * BrightnessCurve.combinedStep
+                let position = curve.position(forCombined: combined)
+                #expect(abs(position.hardware * position.softwareFactor - combined) < 0.000_001)
+            }
+        }
+    }
+
+    @Test("Zero is software blackout with the backlight on")
+    func blackoutKeepsBacklight() {
+        for curve in [builtin, ddc] {
+            let position = curve.position(forCombined: 0)
+            expectPosition(position, hardware: curve.hardwareFloor, factor: 0)
+            #expect(position.isBlackout)
+        }
+        expectPosition(builtin.position(forCombined: 0), hardware: 0.0625, factor: 0)
     }
 
     @Test("Out-of-range and non-finite values clamp")
     func clamping() {
-        #expect(curve.position(forCombined: -1) == curve.position(forCombined: 0))
-        #expect(curve.position(forCombined: 2) == curve.position(forCombined: 1))
-        #expect(curve.position(forCombined: .nan).hardware == curve.hardwareMinimum)
-        #expect(curve.position(forCombined: .infinity).softwareFactor == 1)
+        #expect(builtin.position(forCombined: -1) == builtin.position(forCombined: 0))
+        #expect(builtin.position(forCombined: 2) == builtin.position(forCombined: 1))
+        #expect(builtin.position(forCombined: 1) == BrightnessPosition(hardware: 1, softwareFactor: 1))
+
+        let nan = builtin.position(forCombined: .nan)
+        #expect(nan.hardware == builtin.hardwareFloor)
+        #expect(nan.softwareFactor == 0)
+        #expect(builtin.position(forCombined: .infinity).hardware == 1)
+        #expect(ddc.position(forCombined: .nan).hardware == ddc.hardwareFloor)
     }
 
     @Test("Inverse mapping recovers the combined position")
     func inverseMapping() {
-        for combined in [0.0, 0.05, 0.2, 0.35, 0.6, 1.0] {
-            let position = curve.position(forCombined: combined)
-            #expect(abs(curve.combined(hardware: position.hardware, softwareFactor: position.softwareFactor) - combined) < 0.000_001)
+        for curve in [builtin, ddc] {
+            for index in 0...50 {
+                let combined = Double(index) * BrightnessCurve.combinedStep
+                let position = curve.position(forCombined: combined)
+                let recovered = curve.combined(
+                    hardware: position.hardware,
+                    softwareFactor: position.softwareFactor
+                )
+                #expect(abs(recovered - combined) < 0.000_001)
+            }
         }
     }
 
-    @Test("Custom hardware floor is respected")
-    func hardwareFloor() {
-        let floored = BrightnessCurve(hardwareMinimum: 0.3, softwareStart: 0.25)
-        #expect(floored.position(forCombined: 0.25) == BrightnessPosition(hardware: 0.3, softwareFactor: 1))
-        #expect(floored.position(forCombined: 0.1).hardware == 0.3)
+    @Test("Inverse maps a pure hardware grid value to itself")
+    func inverseHardwareGrid() {
+        for index in 1...16 {
+            let level = Double(index) / 16
+            #expect(abs(builtin.combined(hardware: level, softwareFactor: 1) - level) < 0.000_001)
+        }
+        #expect(builtin.combined(hardware: 0, softwareFactor: 1) == 0)
+        #expect(builtin.combined(hardware: 0.5, softwareFactor: 0) == 0)
+        #expect(ddc.combined(hardware: 0.2, softwareFactor: 1) == 0.2)
+    }
+
+    @Test("Slider values snap to the 2% grid")
+    func snapping() {
+        #expect(abs(BrightnessCurve.snapToGrid(0.71) - 0.72) < 0.000_001)
+        #expect(abs(BrightnessCurve.snapToGrid(0.735) - 0.74) < 0.000_001)
+        #expect(abs(BrightnessCurve.snapToGrid(0.02) - 0.02) < 0.000_001)
+        #expect(BrightnessCurve.snapToGrid(1) == 1)
+        #expect(BrightnessCurve.snapToGrid(-1) == 0)
+        #expect(BrightnessCurve.snapToGrid(2) == 1)
+        #expect(BrightnessCurve.snapToGrid(.nan) == 0)
     }
 
     @Test("Gamma tables scale the baseline and reach true black")

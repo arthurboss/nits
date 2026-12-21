@@ -51,8 +51,10 @@ public struct DisplayBrightnessState: Identifiable, Equatable, Sendable {
 
 /// Routes brightness per display and keeps hardware, gamma, and overlay in sync.
 ///
-/// Slider mapping is owned by `BrightnessCurve`: the hardware dims down to its
-/// floor, then gamma takes over and reaches a zero table at the very bottom.
+/// Slider mapping is owned by `BrightnessCurve`: hardware is quantized to a
+/// fixed number of levels and gamma trims between them, so 2% steps stay smooth
+/// and the hardware never turns the backlight off while the slider is above
+/// zero. The bottom of the slider is a zero gamma table with the backlight on.
 /// Displays that ignore gamma (AirPlay, DisplayLink, virtual) use the black
 /// overlay instead. DDC writes run off-main on the DDC service's serial queue.
 @MainActor
@@ -63,7 +65,8 @@ public final class BrightnessManager {
     @ObservationIgnored
     public var onBrightnessChange: ((DisplayBrightnessState) -> Void)?
 
-    private let curve: BrightnessCurve
+    private let displayServicesCurve: BrightnessCurve
+    private let ddcCurve: BrightnessCurve
     private let store: BrightnessStore
     private let ddc = DDCService()
     private let gamma = GammaService()
@@ -80,9 +83,21 @@ public final class BrightnessManager {
     @ObservationIgnored
     private var isRunning = false
 
-    public init(curve: BrightnessCurve = BrightnessCurve(), store: BrightnessStore = BrightnessStore()) {
-        self.curve = curve
+    public init(
+        displayServicesCurve: BrightnessCurve = BrightnessCurve(hardwareSteps: 16),
+        ddcCurve: BrightnessCurve = BrightnessCurve(hardwareSteps: 100),
+        store: BrightnessStore = BrightnessStore()
+    ) {
+        self.displayServicesCurve = displayServicesCurve
+        self.ddcCurve = ddcCurve
         self.store = store
+    }
+
+    private func curve(for route: BrightnessRoute) -> BrightnessCurve {
+        switch route {
+        case .ddc: ddcCurve
+        case .displayServices, .gamma, .overlay, .unsupported: displayServicesCurve
+        }
     }
 
     // MARK: - Lifecycle
@@ -235,21 +250,24 @@ public final class BrightnessManager {
     private func systemBrightnessChanged(_ displayID: CGDirectDisplayID) {
         guard let index = states.firstIndex(where: { $0.displayID == displayID }),
               states[index].route == .displayServices,
-              states[index].softwareFactor >= 1,
               let reading = DisplayServicesAPI.brightness(for: displayID)
         else { return }
 
         // Our own writes come back as notifications. Only react when the
-        // hardware value actually moved, and only while hardware spans the
-        // slider (below softwareStart the hardware is pinned by design).
+        // hardware value actually moved; a gamma trim does not change it.
         let hardware = Double(reading)
         guard abs(hardware - (states[index].hardware ?? -1)) > 0.005 else { return }
 
+        // macOS moved the hardware level on its own (brightness keys, Control
+        // Center, System Settings). Adopt that level as the slider position.
+        // The old gamma trim no longer belongs to the new position, so restore
+        // the baseline table to match the plain hardware value.
         var state = states[index]
-        state.combined = curve.combined(hardware: hardware, softwareFactor: 1)
+        state.combined = displayServicesCurve.combined(hardware: hardware, softwareFactor: 1)
         normalize(&state)
         refreshWarnings(&state)
         states[index] = state
+        _ = gamma.apply(factor: state.softwareFactor, for: displayID)
         store.save(BrightnessSetting(combined: state.combined), for: state.identityKey)
         onBrightnessChange?(state)
     }
@@ -269,7 +287,7 @@ public final class BrightnessManager {
         }
 
         if route != .overlay, route != .unsupported {
-            gamma.prepare(for: displayID, tableSize: curve.gammaTableSize)
+            gamma.prepare(for: displayID, tableSize: curve(for: route).gammaTableSize)
         }
 
         var state = DisplayBrightnessState(
@@ -303,12 +321,12 @@ public final class BrightnessManager {
         switch route {
         case .displayServices:
             guard let value = DisplayServicesAPI.brightness(for: display.displayID) else { return 1 }
-            return curve.combined(hardware: Double(value), softwareFactor: 1)
+            return curve(for: route).combined(hardware: Double(value), softwareFactor: 1)
         case .ddc:
             guard let reading = await ddc.currentBrightness(for: display.displayID),
                   let level = reading.fraction
             else { return 1 }
-            return curve.combined(hardware: level, softwareFactor: 1)
+            return curve(for: route).combined(hardware: level, softwareFactor: 1)
         case .gamma, .overlay, .unsupported:
             return 1
         }
@@ -335,7 +353,7 @@ public final class BrightnessManager {
     public func setCombined(_ value: Double, for displayID: CGDirectDisplayID) {
         guard let index = states.firstIndex(where: { $0.displayID == displayID }) else { return }
         var state = states[index]
-        state.combined = BrightnessCurve.clamp(value)
+        state.combined = BrightnessCurve.snapToGrid(value)
         state.statusMessage = nil
         normalize(&state)
 
@@ -397,7 +415,7 @@ public final class BrightnessManager {
         var current = state
         switch state.route {
         case .displayServices:
-            let position = curve.position(forCombined: state.combined)
+            let position = curve(for: state.route).position(forCombined: state.combined)
             current.hardware = position.hardware
             current.softwareFactor = position.softwareFactor
             let wroteHardware = DisplayServicesAPI.setBrightness(
@@ -417,7 +435,7 @@ public final class BrightnessManager {
                 current.statusMessage = "Gamma write failed."
             }
         case .ddc:
-            let position = curve.position(forCombined: state.combined)
+            let position = curve(for: state.route).position(forCombined: state.combined)
             current.hardware = position.hardware
             current.softwareFactor = position.softwareFactor
             if !gamma.apply(factor: position.softwareFactor, for: state.displayID) {
@@ -446,7 +464,7 @@ public final class BrightnessManager {
     private func normalize(_ state: inout DisplayBrightnessState) {
         switch state.route {
         case .displayServices, .ddc:
-            let position = curve.position(forCombined: state.combined)
+            let position = curve(for: state.route).position(forCombined: state.combined)
             state.hardware = position.hardware
             state.softwareFactor = position.softwareFactor
         case .gamma, .overlay:

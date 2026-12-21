@@ -1,4 +1,5 @@
 import SwiftUI
+import NitsCore
 import NitsPlatform
 
 /// Inline brightness slider shared by the menu-bar panel and Settings.
@@ -27,12 +28,12 @@ struct BrightnessSliderRow: View {
                 .frame(width: 16)
                 .accessibilityHidden(true)
 
-            Slider(value: combinedBinding(state), in: 0...1)
+            Slider(value: combinedBinding(state), in: 0...1, step: BrightnessCurve.combinedStep)
                 .controlSize(controlSize)
                 .disabled(!state.canAdjust)
                 .accessibilityLabel("Brightness for \(state.name)")
                 .accessibilityValue("\(state.percentage) percent")
-                .help("Drag to dim. The bottom of the slider is black (the backlight stays on).")
+                .help("Adjusts in 2% steps. The bottom of the slider is black (the backlight stays on).")
 
             if showsPercentage {
                 Text("\(state.percentage)%")
