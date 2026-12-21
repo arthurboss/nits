@@ -3,6 +3,19 @@
     <channel>
         <title>Nits</title>
         <item>
+            <title>0.2.4</title>
+            <pubDate>Mon, 21 Dec 2026 20:30:54 +0100</pubDate>
+            <sparkle:version>8</sparkle:version>
+            <sparkle:shortVersionString>0.2.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.2.4.zip" length="2900327" type="application/octet-stream" sparkle:edSignature="UagIl8Jvj3xBuvyDMLyLLgecO3n7MeOLXLsLrtduOf2bEbBxJFOgcJ9Q+7Jyyh/azuF7bK1POOLkVUaNi2tEAg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits8-7.delta" sparkle:deltaFrom="7" length="232530" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="QcKfYh4nN2gGDmMQrHrjv93HczU6Gun3O3B9rb8MdxlS0KCafMGAs9IyUUQ66BHhm3Psy132JkIKPWkykfvGBA=="/>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits8-6.delta" sparkle:deltaFrom="6" length="245582" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="LokrBmXIZt4B94Gm5TTh7pzwBHMHteUWaEpubQSSHH9+0HH0XrPWWJrrsZsjS+1iK9hNDl9ZgB9ic1uvIbH7Dg=="/>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits8-5.delta" sparkle:deltaFrom="5" length="408270" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="LFx31t+5hbmwfVepejzzJqboIvGxVOIkL1n4zq8IAVdblpPn9166lH5bKyv7NOocHv1FN9kVkeV4B5CRDYFyAQ=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.2.1</title>
             <pubDate>Mon, 21 Dec 2026 13:29:30 +0100</pubDate>
             <sparkle:version>7</sparkle:version>
@@ -24,14 +37,6 @@
             <sparkle:deltas>
                 <enclosure url="https://arthurboss.github.io/nits/updates/Nits6-5.delta" sparkle:deltaFrom="5" length="344910" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="lOnAcyAW3EMHBTu2DJAxESny1gZpTJphAQyKREMsykF/WEVL4IiHP2zv9cvo2j3BRcjsQ3pCWSPHytSeQtnVDA=="/>
             </sparkle:deltas>
-        </item>
-        <item>
-            <title>0.1.4</title>
-            <pubDate>Mon, 21 Dec 2026 02:21:07 +0100</pubDate>
-            <sparkle:version>5</sparkle:version>
-            <sparkle:shortVersionString>0.1.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.1.4.zip" length="2719014" type="application/octet-stream" sparkle:edSignature="lYLuSB/JKA305k426VQTlOTEeJFyTtyk+zXV6+RKb98qEh/y49uJ8CCeuFGA4ZBbG1BF9kPT+NiV+uCFsPe2Aw=="/>
         </item>
     </channel>
 </rss>
