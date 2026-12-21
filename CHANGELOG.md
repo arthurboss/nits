@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Brightness now moves in 2% steps. The built-in display's 16 hardware backlight levels are bridged with a gamma trim, so the low end dims smoothly instead of going black at 20%, and hardware zero is never selected while the slider is above zero. DDC monitors map each 2% step to a 1% hardware level.
+- Keyboard brightness keys are handled by macOS, which moves the built-in panel through its own 16 hardware levels in 6.25% steps up to 100%. Nits adopts each level exactly and shows the matching percentage.
+
+### Fixed
+
+- Keyboard brightness keys now reach 100%. DisplayServices reports a hardware level with float noise, and a reading just above a level was rounded up to the next one, so the panel stopped at 94% and the next key press was ignored. Readings and adopted levels now snap to macOS's own 16 hardware levels, and a backlight-off reading is recovered by the next key press.
 
 ## [0.2.1] - 2026-12-21
 

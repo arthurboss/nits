@@ -13,6 +13,8 @@ On the built-in display the lowest hardware level is the dimmest level at which 
 
 The slider advances evenly by 2%, the low end no longer goes black early, and the screen changes smoothly even though the panel has only 16 hardware steps.
 
+The keyboard brightness keys are not controlled by Nits: macOS handles them and moves the built-in panel through its own 16 hardware levels in 6.25% steps. Nits adopts each level exactly and shows the matching percentage (6%, 13%, 19%, 25%, 31%, 38%, 44%, 50%, 56%, 63%, 69%, 75%, 81%, 88%, 94%, 100%), so the keys reach full brightness. No API changes the size of the keyboard steps. The slider is independent and keeps its finer 2% steps.
+
 The slider is per display. Each display remembers its own level.
 
 ## Blackout versus panel off
@@ -27,7 +29,7 @@ Nits never claims a measured 0 nits for blackout, because the backlight remains 
 
 ## How each display type is handled
 
-- **Built-in and Apple displays.** Nits uses the private DisplayServices framework to read and write brightness. This is the same service System Settings uses, so the brightness keys and Nits stay in sync. The service exposes 16 backlight levels; Nits trims gamma between them so the slider stays smooth.
+- **Built-in and Apple displays.** Nits uses the private DisplayServices framework to read and write brightness. This is the same service System Settings and the brightness keys use, so keyboard changes and Nits stay in sync. The service exposes 16 backlight levels: the keys step through them in 6.25% increments up to 100%, while the slider trims gamma between them to stay smooth.
 - **External displays with DDC/CI.** Nits finds the display's AV service, matches it to the display by EDID vendor, model, and serial number, verifies that the channel answers a VCP `0x10` brightness read, and writes whole-percent brightness values over I2C. It retries failed writes and reads back the result where the monitor allows it. If the channel does not answer, Nits routes the display to software gamma dimming instead of claiming hardware control.
 - **DisplayLink, AirPlay, Sidecar, and virtual displays.** These ignore gamma in some configurations. Nits uses a click-through black overlay window on the affected screen instead.
 - **Displays with no controllable brightness.** Software dimming still works, unless the compositor ignores gamma on that path.
@@ -60,4 +62,4 @@ Nits restores brightness on reconnect and after wake. If a display stays black a
 
 ## Persistence
 
-Brightness is stored per display identity under `~/Library/Application Support/Nits`. A display that is not remembered still responds to the slider for the current session. Deleting Nits state while the app is closed resets all remembered brightness levels. User-driven changes snap to the 2% grid; a level adopted from the display at launch or after a reconnect is kept as reported, so an upgrade does not change it.
+Brightness is stored per display identity under `~/Library/Application Support/Nits`. A display that is not remembered still responds to the slider for the current session. Deleting Nits state while the app is closed resets all remembered brightness levels. User-driven changes snap to the 2% slider grid; a level adopted from the display at launch, from the keyboard keys, or after a reconnect snaps to the display's own hardware grid (16 levels on the built-in panel), so an upgrade does not shift it to a different level.
