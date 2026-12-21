@@ -23,6 +23,7 @@ struct FloatingSurface: ViewModifier {
         } else {
             content
                 .glassEffect(.regular, in: shape)
+                .clipShape(shape)
                 .overlay { border(shape) }
         }
     }
