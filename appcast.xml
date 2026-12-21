@@ -3,6 +3,17 @@
     <channel>
         <title>Nits</title>
         <item>
+            <title>0.2.0</title>
+            <pubDate>Mon, 21 Dec 2026 11:30:13 +0100</pubDate>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://arthurboss.github.io/nits/updates/Nits-0.2.0.zip" length="2804059" type="application/octet-stream" sparkle:edSignature="LvqB4NXVtZPgn6sAH0xVV1U+TD9y/buEtaZa5WC9l41T0K8MmWNUrzMK1Iosv9n4LAWlk6BR+mtOPtWIeKP0Cg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://arthurboss.github.io/nits/updates/Nits6-5.delta" sparkle:deltaFrom="5" length="344910" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976304" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="lOnAcyAW3EMHBTu2DJAxESny1gZpTJphAQyKREMsykF/WEVL4IiHP2zv9cvo2j3BRcjsQ3pCWSPHytSeQtnVDA=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.1.4</title>
             <pubDate>Mon, 21 Dec 2026 02:21:07 +0100</pubDate>
             <sparkle:version>5</sparkle:version>
