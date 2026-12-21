@@ -76,6 +76,8 @@ public final class BrightnessManager {
     @ObservationIgnored
     private var pendingDDCWrites: [CGDirectDisplayID: Task<Void, Never>] = [:]
     @ObservationIgnored
+    private var observingSystemBrightness: Set<CGDirectDisplayID> = []
+    @ObservationIgnored
     private var isRunning = false
 
     public init(curve: BrightnessCurve = BrightnessCurve(), store: BrightnessStore = BrightnessStore()) {
@@ -102,6 +104,10 @@ public final class BrightnessManager {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
             self.wakeObserver = nil
         }
+        for displayID in observingSystemBrightness {
+            DisplayServicesAPI.stopObservingBrightnessChanges(for: displayID)
+        }
+        observingSystemBrightness.removeAll()
         for task in pendingDDCWrites.values {
             task.cancel()
         }
@@ -201,6 +207,51 @@ public final class BrightnessManager {
             if lhs.isBuiltin != rhs.isBuiltin { return lhs.isBuiltin }
             return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
+        updateSystemBrightnessObservation()
+    }
+
+    /// Keeps the HUD and the stored state in sync with macOS-originated changes
+    /// (keyboard brightness keys, Control Center, System Settings).
+    private func updateSystemBrightnessObservation() {
+        let displayIDs = Set(
+            states
+                .filter { $0.route == .displayServices }
+                .map(\.displayID)
+        )
+        for displayID in observingSystemBrightness.subtracting(displayIDs) {
+            DisplayServicesAPI.stopObservingBrightnessChanges(for: displayID)
+            observingSystemBrightness.remove(displayID)
+        }
+        for displayID in displayIDs.subtracting(observingSystemBrightness) {
+            DisplayServicesAPI.observeBrightnessChanges(for: displayID) { [weak self] changedID in
+                Task { @MainActor [weak self] in
+                    self?.systemBrightnessChanged(changedID)
+                }
+            }
+            observingSystemBrightness.insert(displayID)
+        }
+    }
+
+    private func systemBrightnessChanged(_ displayID: CGDirectDisplayID) {
+        guard let index = states.firstIndex(where: { $0.displayID == displayID }),
+              states[index].route == .displayServices,
+              states[index].softwareFactor >= 1,
+              let reading = DisplayServicesAPI.brightness(for: displayID)
+        else { return }
+
+        // Our own writes come back as notifications. Only react when the
+        // hardware value actually moved, and only while hardware spans the
+        // slider (below softwareStart the hardware is pinned by design).
+        let hardware = Double(reading)
+        guard abs(hardware - (states[index].hardware ?? -1)) > 0.005 else { return }
+
+        var state = states[index]
+        state.combined = curve.combined(hardware: hardware, softwareFactor: 1)
+        normalize(&state)
+        refreshWarnings(&state)
+        states[index] = state
+        store.save(BrightnessSetting(combined: state.combined), for: state.identityKey)
+        onBrightnessChange?(state)
     }
 
     private func makeState(
@@ -287,10 +338,21 @@ public final class BrightnessManager {
         state.combined = BrightnessCurve.clamp(value)
         state.statusMessage = nil
         normalize(&state)
-        state = apply(state)
+
+        // Publish the new position before touching hardware or gamma tables.
+        // Some external panels take tens of milliseconds to answer a brightness
+        // or transfer-table write; the HUD must not wait for them.
         states[index] = state
-        store.save(BrightnessSetting(combined: state.combined), for: state.identityKey)
         onBrightnessChange?(state)
+
+        let applied = apply(state)
+        store.save(BrightnessSetting(combined: applied.combined), for: applied.identityKey)
+
+        // A write can fail and change the route (DisplayServices -> gamma).
+        // Surface that in the HUD without repeating the common case.
+        if applied.route != state.route || applied.statusMessage != state.statusMessage {
+            onBrightnessChange?(applied)
+        }
     }
 
     /// Software black: an all-zero gamma table or a fully opaque overlay. The

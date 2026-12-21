@@ -15,6 +15,26 @@ public enum DisplayServicesAPI {
     private typealias FlagForDisplay = @convention(c) (CGDirectDisplayID) -> Bool
     private typealias AmbientLightEnabled = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<UInt8>) -> Int32
 
+    /// CFNotificationCenter-style callback used by the private brightness
+    /// change notifications. The observer slot carries the display ID.
+    private typealias BrightnessChangeCallback = @convention(c) (
+        UnsafeMutableRawPointer?,
+        UInt,
+        UnsafeMutableRawPointer?,
+        UnsafeRawPointer?,
+        CFDictionary?
+    ) -> Void
+
+    private typealias RegisterBrightnessChangeNotifications = @convention(c) (
+        CGDirectDisplayID,
+        UInt32,
+        BrightnessChangeCallback?
+    ) -> Int32
+    private typealias UnregisterBrightnessChangeNotifications = @convention(c) (
+        CGDirectDisplayID,
+        UInt32
+    ) -> Int32
+
     nonisolated(unsafe) private static let handle: UnsafeMutableRawPointer? = dlopen(
         "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices",
         RTLD_LAZY
@@ -29,6 +49,16 @@ public enum DisplayServicesAPI {
     private static let isBuiltInDisplaySymbol: FlagForDisplay? = symbol("DisplayServicesIsBuiltInDisplay", as: FlagForDisplay.self)
     private static let hasBrightnessButtonsSymbol: FlagForDisplay? = symbol("DisplayServicesHasBrightnessButtons", as: FlagForDisplay.self)
     private static let ambientLightEnabledSymbol: AmbientLightEnabled? = symbol("DisplayServicesAmbientLightCompensationEnabled", as: AmbientLightEnabled.self)
+    private static let registerBrightnessChangeSymbol: RegisterBrightnessChangeNotifications? = symbol(
+        "DisplayServicesRegisterForBrightnessChangeNotifications",
+        as: RegisterBrightnessChangeNotifications.self
+    )
+    private static let unregisterBrightnessChangeSymbol: UnregisterBrightnessChangeNotifications? = symbol(
+        "DisplayServicesUnregisterForBrightnessChangeNotifications",
+        as: UnregisterBrightnessChangeNotifications.self
+    )
+
+    private static let observers = BrightnessObserverRegistry()
 
     public static var isAvailable: Bool { handle != nil }
 
@@ -97,8 +127,68 @@ public enum DisplayServicesAPI {
         return enabled != 0
     }
 
+    /// Observes brightness changes made by macOS itself: the keyboard
+    /// brightness keys, Control Center, and System Settings. The callback runs
+    /// on a notification thread; callers must hop to their own actor.
+    ///
+    /// `DisplayServicesRegisterForBrightnessChangeNotifications` takes the
+    /// display ID as the observer token and does not pass the new value, so the
+    /// callback reads it with `brightness(for:)`.
+    public static func observeBrightnessChanges(
+        for displayID: CGDirectDisplayID,
+        handler: @escaping @Sendable (CGDirectDisplayID) -> Void
+    ) {
+        observers.lock.lock()
+        observers.handlers[displayID] = handler
+        let needsRegistration = !observers.registered.contains(displayID)
+        observers.lock.unlock()
+
+        guard needsRegistration else { return }
+        let registered = registerBrightnessChangeSymbol.map {
+            $0(displayID, UInt32(displayID), brightnessChangeTrampoline) == 0
+        } ?? false
+        guard registered else { return }
+        observers.lock.lock()
+        observers.registered.insert(displayID)
+        observers.lock.unlock()
+    }
+
+    public static func stopObservingBrightnessChanges(for displayID: CGDirectDisplayID) {
+        observers.lock.lock()
+        observers.handlers.removeValue(forKey: displayID)
+        let wasRegistered = observers.registered.remove(displayID) != nil
+        observers.lock.unlock()
+
+        guard wasRegistered else { return }
+        _ = unregisterBrightnessChangeSymbol?(displayID, UInt32(displayID))
+    }
+
+    fileprivate static func dispatchBrightnessChange(_ displayID: CGDirectDisplayID) {
+        observers.lock.lock()
+        let handler = observers.handlers[displayID]
+        observers.lock.unlock()
+        handler?(displayID)
+    }
+
     private static func symbol<T>(_ name: String, as type: T.Type) -> T? {
         guard let handle, let pointer = dlsym(handle, name) else { return nil }
         return unsafeBitCast(pointer, to: T.self)
     }
+}
+
+private final class BrightnessObserverRegistry: @unchecked Sendable {
+    let lock = NSLock()
+    var handlers: [CGDirectDisplayID: @Sendable (CGDirectDisplayID) -> Void] = [:]
+    var registered: Set<CGDirectDisplayID> = []
+}
+
+/// C trampoline. The observer token is the display ID.
+private func brightnessChangeTrampoline(
+    _ center: UnsafeMutableRawPointer?,
+    _ observer: UInt,
+    _ name: UnsafeMutableRawPointer?,
+    _ object: UnsafeRawPointer?,
+    _ info: CFDictionary?
+) {
+    DisplayServicesAPI.dispatchBrightnessChange(CGDirectDisplayID(truncatingIfNeeded: observer))
 }
