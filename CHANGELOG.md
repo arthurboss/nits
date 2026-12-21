@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+### Fixed
+
+- Launch at login now persists across version updates. Nits stores the preference as a user LaunchAgent instead of an SMAppService login item, which stopped matching after an update because each ad-hoc signed build gets a new code hash. Existing enabled login items migrate automatically on first launch.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

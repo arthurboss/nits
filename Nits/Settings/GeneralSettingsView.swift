@@ -6,7 +6,6 @@ struct GeneralSettingsView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var launchAtLoginEnabled = false
-    @State private var requiresApproval = false
     @State private var errorMessage: String?
 
     var body: some View {
@@ -29,23 +28,6 @@ struct GeneralSettingsView: View {
                     )
                     .labelsHidden()
                     .toggleStyle(.switch)
-                }
-
-                if requiresApproval {
-                    HStack(spacing: 12) {
-                        IconTile(systemImage: "checkmark.shield", tint: .orange, size: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Approval required in System Settings")
-                                .font(.body.weight(.medium))
-                            Text("Allow Nits in Login Items, then return here.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 8)
-                        Button("Open Login Items…") {
-                            launchAtLogin.openLoginItemsSettings()
-                        }
-                    }
                 }
 
                 Label(
@@ -125,7 +107,6 @@ struct GeneralSettingsView: View {
 
     private func refresh() {
         launchAtLoginEnabled = launchAtLogin.isEnabled
-        requiresApproval = launchAtLogin.requiresApproval
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {

@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = DisplayListModel()
     let brightness = BrightnessManager()
     private let singleInstance = SingleInstanceGuard()
+    private let launchAtLogin = LaunchAtLogin()
     private var isPrimaryInstance = false
     private var statusItemController: StatusItemController?
     private var hud: BrightnessHUDController?
@@ -40,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard isPrimaryInstance else { return }
         applyMenuBarOnlyPolicy()
+        launchAtLogin.reconcile()
 
         let hud = BrightnessHUDController()
         self.hud = hud
