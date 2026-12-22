@@ -17,13 +17,15 @@ final class MenuBarPanel: NSPanel {
     init(
         model: DisplayListModel,
         brightness: BrightnessManager,
-        brightnessKeys: BrightnessKeyMonitor
+        brightnessKeys: BrightnessKeyMonitor,
+        sleepPrevention: DisplaySleepPrevention
     ) {
         hosting = NSHostingView(
             rootView: MenuBarPanelView(
                 model: model,
                 brightness: brightness,
                 brightnessKeys: brightnessKeys,
+                sleepPrevention: sleepPrevention,
                 maxContentHeight: Self.maxContentHeight
             )
         )
@@ -51,6 +53,7 @@ final class MenuBarPanel: NSPanel {
             model: model,
             brightness: brightness,
             brightnessKeys: brightnessKeys,
+            sleepPrevention: sleepPrevention,
             maxContentHeight: Self.maxContentHeight,
             closePanel: { [weak self] in self?.dismissPanel() },
             onHeightChange: { [weak self] height in

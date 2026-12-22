@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-22
+
+### Added
+
+- Keep the display awake. A new option in the menu bar panel and in Settings > General prevents the display from sleeping while Nits is running. The choice is remembered across launches and updates, and Nits explains when the system power assertion cannot be created.
+
 ## [0.2.5] - 2026-12-21
 
 ### Fixed

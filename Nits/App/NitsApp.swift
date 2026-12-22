@@ -10,6 +10,7 @@ struct NitsApp: App {
                 .environment(appDelegate.model)
                 .environment(appDelegate.brightness)
                 .environment(appDelegate.brightnessKeys)
+                .environment(appDelegate.sleepPrevention)
         }
     }
 }

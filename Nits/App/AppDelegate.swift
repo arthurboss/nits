@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = DisplayListModel()
     let brightness = BrightnessManager()
     let brightnessKeys = BrightnessKeyMonitor()
+    let sleepPrevention = DisplaySleepPrevention()
     private let singleInstance = SingleInstanceGuard()
     private let launchAtLogin = LaunchAtLogin()
     private var isPrimaryInstance = false
@@ -43,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard isPrimaryInstance else { return }
         applyMenuBarOnlyPolicy()
         launchAtLogin.reconcile()
+        sleepPrevention.start()
 
         let hud = BrightnessHUDController()
         self.hud = hud
@@ -69,7 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let statusItemController = StatusItemController(
             model: model,
             brightness: brightness,
-            brightnessKeys: brightnessKeys
+            brightnessKeys: brightnessKeys,
+            sleepPrevention: sleepPrevention
         )
         self.statusItemController = statusItemController
         UpdaterController.shared.onUpdateAvailabilityChange = { [weak statusItemController] available in
@@ -102,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         hud?.hide()
         brightnessKeys.stop()
+        sleepPrevention.stop()
         brightness.stop()
         model.prepareForTermination()
         model.stop()

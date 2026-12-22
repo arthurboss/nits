@@ -15,14 +15,16 @@ final class StatusItemController: NSObject {
     init(
         model: DisplayListModel,
         brightness: BrightnessManager,
-        brightnessKeys: BrightnessKeyMonitor
+        brightnessKeys: BrightnessKeyMonitor,
+        sleepPrevention: DisplaySleepPrevention
     ) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         self.brightnessKeys = brightnessKeys
         panel = MenuBarPanel(
             model: model,
             brightness: brightness,
-            brightnessKeys: brightnessKeys
+            brightnessKeys: brightnessKeys,
+            sleepPrevention: sleepPrevention
         )
         super.init()
 

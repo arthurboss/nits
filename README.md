@@ -13,6 +13,7 @@ Nits is MIT licensed and built for macOS 26 or later on Apple Silicon. It is dis
 - **HiDPI on any display.** Enable HiDPI modes that WindowServer already generated without any prompt. For displays that need it, install a persistent override with a single administrator prompt, then revert it from the app.
 - **Display memory.** Remember the resolution, refresh rate, HiDPI choice, and optionally the arrangement for each display. Nits reapplies them when a display reconnects, after sleep, and after a reboot.
 - **Built-in display off.** Turn off the MacBook panel while an external display is connected and the lid is open. Safety rules prevent disabling the last display, and Nits restores the built-in display when the external disconnects or the app quits.
+- **Keep display awake.** Prevent the display from sleeping while Nits is running. Toggle it from the menu bar panel or Settings > General; the choice is remembered across launches and updates.
 - **Menu bar first.** Nits lives in the menu bar, respects Reduce Transparency and Increase Contrast, and can launch at login.
 - **One instance.** Launching Nits again brings the running menu bar app forward instead of starting a second copy.
 
@@ -107,6 +108,7 @@ The volume name may differ. If you have another Mac or an external display, try 
 - [HiDPI modes and overrides](docs/howto/hidpi.md)
 - [Display memory](docs/howto/display-memory.md)
 - [Turning off the built-in display](docs/howto/built-in-display-off.md)
+- [Keeping the display awake](docs/howto/keep-awake.md)
 - [Troubleshooting and recovery](docs/howto/troubleshooting.md)
 - [Release process](docs/release.md) (for maintainers)
 

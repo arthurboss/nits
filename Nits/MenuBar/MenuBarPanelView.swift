@@ -7,6 +7,7 @@ struct MenuBarPanelView: View {
     var model: DisplayListModel
     var brightness: BrightnessManager
     var brightnessKeys: BrightnessKeyMonitor
+    var sleepPrevention: DisplaySleepPrevention
     var maxContentHeight: CGFloat
     var closePanel: () -> Void = {}
     var onHeightChange: (CGFloat) -> Void = { _ in }
@@ -18,6 +19,9 @@ struct MenuBarPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            panelDivider
+
+            keepAwakeRow
             panelDivider
 
             if model.builtInDisplay.isBuiltInDisabled {
@@ -74,6 +78,54 @@ struct MenuBarPanelView: View {
 
     private var panelDivider: some View {
         Divider().opacity(0.7)
+    }
+
+    private var keepAwakeRow: some View {
+        HStack(spacing: 10) {
+            IconTile(
+                systemImage: sleepPrevention.isEnabled ? "sun.max.fill" : "moon.zzz",
+                tint: sleepPrevention.isEnabled ? .orange : .secondary,
+                size: 28
+            )
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Keep Display Awake")
+                    .font(.system(size: 13, weight: .medium))
+                keepAwakeStatus
+                    .font(.caption)
+            }
+            Spacer(minLength: 8)
+            Toggle("Keep display awake", isOn: keepAwakeBinding)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .accessibilityIdentifier("keepDisplayAwakeToggle")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .rowSurface(cornerRadius: 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var keepAwakeStatus: some View {
+        if !sleepPrevention.isEnabled, let message = sleepPrevention.statusMessage {
+            Text(verbatim: message)
+                .foregroundStyle(.red)
+        } else if sleepPrevention.isEnabled {
+            Text("Display stays awake")
+                .foregroundStyle(.secondary)
+        } else {
+            Text("Display can sleep")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var keepAwakeBinding: Binding<Bool> {
+        Binding(
+            get: { sleepPrevention.isEnabled },
+            set: { sleepPrevention.setEnabled($0) }
+        )
     }
 
     private var displayCountLabel: LocalizedStringKey {

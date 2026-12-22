@@ -6,6 +6,7 @@ struct GeneralSettingsView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(BrightnessKeyMonitor.self) private var brightnessKeys
+    @Environment(DisplaySleepPrevention.self) private var sleepPrevention
     @State private var launchAtLoginEnabled = false
     @State private var errorMessage: String?
 
@@ -39,6 +40,39 @@ struct GeneralSettingsView: View {
                 .foregroundStyle(.secondary)
             } header: {
                 Text("Startup")
+            }
+
+            Section {
+                settingsRow(
+                    icon: "sun.max",
+                    title: "Keep display awake",
+                    subtitle: "Prevent the display from sleeping while Nits is running."
+                ) {
+                    Toggle(
+                        "Keep display awake",
+                        isOn: Binding(
+                            get: { sleepPrevention.isEnabled },
+                            set: { sleepPrevention.setEnabled($0) }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+
+                if let message = sleepPrevention.statusMessage {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                Label(
+                    "The display stays awake while this is on, and the setting is remembered across launches and updates.",
+                    systemImage: "info.circle"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } header: {
+                Text("Display")
             }
 
             Section {
