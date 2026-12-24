@@ -261,6 +261,64 @@ struct BuiltInDisplayRulesTests {
         ]))
     }
 
+    @Test("A parked built-in omitted from the presence list is synthesized offline")
+    func synthesizesOmittedParkedBuiltIn() {
+        let restored = BuiltInDisplayRules.ensuringBuiltInPresence(
+            [],
+            knownBuiltInID: 1,
+            persistenceKey: "builtin:1"
+        )
+        #expect(restored.count == 1)
+        #expect(restored[0].displayID == 1)
+        #expect(restored[0].kind == .builtIn)
+        #expect(!restored[0].isOnline)
+        #expect(BuiltInDisplayRules.isLoneParkedBuiltIn(restored))
+    }
+
+    @Test("A remembered id re-marks a stale built-in entry")
+    func recognizesStaleBuiltInEntry() {
+        let stale = DisplayPresence(
+            displayID: 1,
+            persistenceKey: "stale",
+            kind: .unknown,
+            isOnline: false,
+            isActive: false,
+            vendor: 1552,
+            model: 41052
+        )
+        let restored = BuiltInDisplayRules.ensuringBuiltInPresence(
+            [stale],
+            knownBuiltInID: 1,
+            persistenceKey: "builtin:1"
+        )
+        #expect(restored[0].kind == .builtIn)
+    }
+
+    @Test("Without a remembered id the display list is unchanged")
+    func noRememberedBuiltInLeavesListAlone() {
+        let list = [external(id: 2, key: "ext")]
+        #expect(BuiltInDisplayRules.ensuringBuiltInPresence(
+            list,
+            knownBuiltInID: nil,
+            persistenceKey: "builtin:0"
+        ) == list)
+    }
+
+    @Test("An omitted parked built-in is restored by the auto rule")
+    func autoRuleRestoresOmittedBuiltIn() {
+        let restored = BuiltInDisplayRules.ensuringBuiltInPresence(
+            [],
+            knownBuiltInID: 1,
+            persistenceKey: "builtin:1"
+        )
+        #expect(BuiltInDisplayRules.autoAction(
+            displays: restored,
+            autoTurnOffEnabled: false,
+            parked: ParkedBuiltInRecord(builtInKey: "builtin:1", companionKeys: ["ext"]),
+            supportsDisabling: true
+        ) == .enable(displayID: 1))
+    }
+
     @Test("A parked built-in stays off while its companion is still attached")
     func parkedStaysOff() {
         let displays = [builtIn(online: false, active: false), external(id: 2, key: "ext")]

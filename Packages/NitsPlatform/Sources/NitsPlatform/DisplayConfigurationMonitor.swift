@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import NitsCore
+import os
 
 /// Policy for turning a burst of reconfiguration callbacks into one debounced action.
 public struct DisplayConfigurationMonitorPolicy: Sendable {
@@ -39,6 +40,7 @@ public final class DisplayConfigurationMonitor: @unchecked Sendable {
     private var isRegistered = false
     private let stateLock = NSLock()
     private var lastFired: DispatchTime?
+    private let log = Logger(subsystem: "com.arthurboss.nits", category: "display")
 
     public init(
         debounce: TimeInterval = 0.4,
@@ -73,8 +75,12 @@ public final class DisplayConfigurationMonitor: @unchecked Sendable {
         isRegistered = result == .success
     }
 
-    fileprivate func handleChange(_ flags: CGDisplayChangeSummaryFlags) {
+    fileprivate func handleChange(
+        _ display: CGDirectDisplayID,
+        _ flags: CGDisplayChangeSummaryFlags
+    ) {
         let changes = Self.changes(from: flags)
+        log.debug("reconfig id=\(display, privacy: .public) flags=\(flags.rawValue, privacy: .public) changes=\(changes.map(\.rawValue).sorted().joined(separator: ","), privacy: .public)")
         guard ConfigurationEventPolicy.shouldReact(to: changes) else { return }
 
         queue.async { [weak self] in
@@ -99,14 +105,19 @@ public final class DisplayConfigurationMonitor: @unchecked Sendable {
     private func fire() {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            guard !self.isApplying() else { return }
+            guard !self.isApplying() else {
+                self.log.notice("reconfig fire skipped: a display transaction is in flight")
+                return
+            }
 
             for attempt in 0..<self.policy.retry.attempts {
                 if self.validate() {
+                    self.log.notice("reconfig fire validated attempt=\(attempt, privacy: .public); reacting")
                     self.markFired()
                     self.onChange()
                     return
                 }
+                self.log.debug("reconfig fire not ready attempt=\(attempt, privacy: .public)")
                 guard attempt < self.policy.retry.attempts - 1 else { return }
                 try? await Task.sleep(nanoseconds: UInt64(self.policy.retry.interval * 1_000_000_000))
             }
@@ -141,5 +152,5 @@ private func displayReconfigurationCallback(
 ) {
     guard let userInfo else { return }
     let monitor = Unmanaged<DisplayConfigurationMonitor>.fromOpaque(userInfo).takeUnretainedValue()
-    monitor.handleChange(flags)
+    monitor.handleChange(display, flags)
 }

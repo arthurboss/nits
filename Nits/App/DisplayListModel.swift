@@ -12,6 +12,7 @@ final class DisplayListModel {
     let builtInDisplay: BuiltInDisplayController
     private var monitor: DisplayConfigurationMonitor?
     private var wakeObserver: NSObjectProtocol?
+    private var screenParametersObserver: NSObjectProtocol?
 
     init(
         memory: DisplayMemoryManager = DisplayMemoryManager(),
@@ -48,13 +49,15 @@ final class DisplayListModel {
                     activeDisplaysWithModes: DisplayAPI.snapshot()
                         .filter { $0.isActive && !$0.modes.isEmpty }
                         .count,
-                    builtIn: builtInDisplay?.presence.first { $0.kind == .builtIn }
+                    builtIn: builtInDisplay?.presence.first { $0.kind == .builtIn },
+                    builtInParked: builtInDisplay?.isBuiltInParked ?? false
                 )
             }
         ) { [weak self] in
             self?.handleConfigurationChange()
         }
         observeWake()
+        observeScreenParameters()
     }
 
     func stop() {
@@ -65,6 +68,10 @@ final class DisplayListModel {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
             self.wakeObserver = nil
         }
+        if let screenParametersObserver {
+            NotificationCenter.default.removeObserver(screenParametersObserver)
+            self.screenParametersObserver = nil
+        }
     }
 
     /// Reconfiguration callbacks do not fire for every wake, and hidden HiDPI
@@ -73,6 +80,23 @@ final class DisplayListModel {
         guard wakeObserver == nil else { return }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleConfigurationChange()
+            }
+        }
+    }
+
+    /// A second, independent trigger for unplug bursts. `CGDisplayRegisterReconfigurationCallback`
+    /// does not always deliver an end callback, and the monitor drops events while
+    /// another display transaction is in flight. `didChangeScreenParameters` reaches
+    /// the app on every top-level screen change.
+    private func observeScreenParameters() {
+        guard screenParametersObserver == nil else { return }
+        screenParametersObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in

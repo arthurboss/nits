@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import Foundation
 import NitsCore
+import os
 
 /// Reads the display facts the built-in display safety rules need.
 ///
@@ -12,12 +13,15 @@ import NitsCore
 /// ("an external is there, keep the built-in off").
 @MainActor
 public enum DisplayPresenceCollector {
+    private static let log = Logger(subsystem: "com.arthurboss.nits", category: "display")
+
     public static func snapshot(shim: SkyLightDisplayEnabled = .shared) -> [DisplayPresence] {
         let names = localizedNames()
         let online = Set(DisplayAPI.onlineDisplayIDs())
         let active = Set(activeDisplayIDs())
         let skyLightIDs = shim.allDisplayIDs()
         let ids = Array(Set(skyLightIDs).union(online))
+        log.debug("snapshot sls=\(skyLightIDs.sorted(), privacy: .public) online=\(online.sorted(), privacy: .public) active=\(active.sorted(), privacy: .public)")
 
         return ids.map { displayID in
             let isOnline = online.contains(displayID)

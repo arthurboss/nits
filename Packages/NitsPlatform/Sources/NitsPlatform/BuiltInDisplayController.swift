@@ -62,6 +62,7 @@ public final class BuiltInDisplayController {
     private var screensAsleep = false
     private var standDownUntilUndock = false
     private var knownBuiltInID: CGDirectDisplayID?
+    @ObservationIgnored private let log = Logger(subsystem: "com.arthurboss.nits", category: "builtin")
 
     public init(
         defaults: UserDefaults = .standard,
@@ -89,6 +90,15 @@ public final class BuiltInDisplayController {
     }
 
     public var canToggle: Bool { isSupported && shim.isAvailable }
+
+    /// The built-in is off and Nits is holding it parked. Falls back to its own
+    /// memory when the WindowServer omits the display from every list.
+    public var isBuiltInParked: Bool {
+        if let builtIn = presence.first(where: { $0.kind == .builtIn }) {
+            return !builtIn.isOnline
+        }
+        return knownBuiltInID != nil || parkedRecord != nil
+    }
 
     /// Whether the off action is available right now. Read by the UI so it never
     /// offers a toggle that the safety rules would block. Turning the built-in
@@ -161,33 +171,44 @@ public final class BuiltInDisplayController {
     public func evaluate() {
         guard canToggle, !isApplying else { return }
         refreshPresence()
+        log.notice("evaluate asleep=\(self.screensAsleep, privacy: .public) standDown=\(self.standDownUntilUndock, privacy: .public) parked=\(self.parkedRecord != nil, privacy: .public) auto=\(self.autoTurnOffBuiltIn, privacy: .public) knownBuiltIn=\(self.knownBuiltInID ?? 0, privacy: .public) presence=\(self.presenceSummary, privacy: .public)")
         // Unplugging the external that justified the off leaves no display at all,
         // which macOS can report as displays asleep. That is the state the restore
         // below exists to undo, so it must not hold the rule shut.
-        guard !screensAsleep || BuiltInDisplayRules.isLoneParkedBuiltIn(presence) else { return }
+        guard !screensAsleep || BuiltInDisplayRules.isLoneParkedBuiltIn(presence) else {
+            log.notice("evaluate held: displays reported asleep without a lone parked built-in")
+            return
+        }
 
         if standDownUntilUndock {
             let externals = BuiltInDisplayRules.activePhysicalExternals(presence)
             if externals.isEmpty {
                 standDownUntilUndock = false
             } else {
+                log.notice("evaluate held: standing down until the external unplugs")
                 return
             }
         }
 
-        switch BuiltInDisplayRules.autoAction(
+        let action = BuiltInDisplayRules.autoAction(
             displays: presence,
             autoTurnOffEnabled: autoTurnOffBuiltIn,
             parked: parkedRecord,
             supportsDisabling: canToggle
-        ) {
+        )
+        log.notice("evaluate action=\(String(describing: action), privacy: .public)")
+        switch action {
         case .disable(let displayID):
             Task { [weak self] in
                 _ = await self?.disableBuiltIn(displayID, scope: .forSession)
             }
         case .enable(let displayID):
+            // Always write the permanent configuration on restore: a `.forSession`
+            // enable is overwritten by the permanent configuration on the next
+            // reconfiguration, and the unplug that triggers this restore is itself
+            // a reconfiguration.
             Task { [weak self] in
-                _ = await self?.enableBuiltIn(displayID, scope: .forSession, userInitiated: false)
+                _ = await self?.enableBuiltIn(displayID, scope: .permanently, userInitiated: false)
             }
         case .none, .blocked:
             break
@@ -217,16 +238,17 @@ public final class BuiltInDisplayController {
     // MARK: - State
 
     private func refreshPresence() {
-        presence = DisplayPresenceCollector.snapshot(shim: shim)
-        // On a stale ID `CGDisplayIsBuiltin` can answer false; fall back to the ID
-        // remembered when the panel was last seen, so a disabled built-in is still
-        // recognized and can be brought back.
-        if !presence.contains(where: { $0.kind == .builtIn }),
-           let knownBuiltInID,
-           let index = presence.firstIndex(where: { $0.displayID == knownBuiltInID }),
-           !presence[index].isOnline {
-            presence[index].kind = .builtIn
-        }
+        let snapshot = DisplayPresenceCollector.snapshot(shim: shim)
+        // On a stale id `CGDisplayIsBuiltin` can answer false, and a SkyLight-
+        // disabled panel can disappear from every display list. Fall back to the
+        // id and key remembered when the panel was last seen so a parked built-in
+        // is never lost exactly when it has to be brought back.
+        let fallbackKey = parkedRecord?.builtInKey ?? "builtin:\(knownBuiltInID ?? 0)"
+        presence = BuiltInDisplayRules.ensuringBuiltInPresence(
+            snapshot,
+            knownBuiltInID: knownBuiltInID,
+            persistenceKey: fallbackKey
+        )
         if let builtIn = presence.first(where: { $0.kind == .builtIn }) {
             knownBuiltInID = builtIn.displayID
             defaults.set(Int(builtIn.displayID), forKey: displayIDKey)
@@ -234,6 +256,13 @@ public final class BuiltInDisplayController {
         } else {
             isBuiltInDisabled = false
         }
+        log.debug("presence knownBuiltIn=\(self.knownBuiltInID ?? 0, privacy: .public) disabled=\(self.isBuiltInDisabled, privacy: .public) parked=\((self.parkedRecord?.companionKeys.count ?? 0), privacy: .public) entries=\(self.presenceSummary, privacy: .public)")
+    }
+
+    private var presenceSummary: String {
+        presence.map { display in
+            "\(display.displayID):\(display.kind.rawValue):on=\(display.isOnline ? 1 : 0):act=\(display.isActive ? 1 : 0):slp=\(display.isAsleep ? 1 : 0)"
+        }.joined(separator: ",")
     }
 
     private func setParkedRecord(_ record: ParkedBuiltInRecord?) {
@@ -299,10 +328,12 @@ public final class BuiltInDisplayController {
             }
             refreshPresence()
             lastError = nil
+            log.notice("disable built-in id=\(displayID, privacy: .public) scope=\(self.scopeName(scope), privacy: .public) succeeded")
             return .success(())
         case .failure(let error):
             lastError = error.localizedDescription
             refreshPresence()
+            log.notice("disable built-in id=\(displayID, privacy: .public) scope=\(self.scopeName(scope), privacy: .public) failed=\(error.localizedDescription, privacy: .public)")
             return .failure(.transaction(error))
         }
     }
@@ -344,12 +375,18 @@ public final class BuiltInDisplayController {
             }
             refreshPresence()
             lastError = nil
+            log.notice("enable built-in id=\(displayID, privacy: .public) scope=\(self.scopeName(scope), privacy: .public) user=\(userInitiated, privacy: .public) succeeded")
             return .success(())
         case .failure(let error):
             lastError = error.localizedDescription
             refreshPresence()
+            log.notice("enable built-in id=\(displayID, privacy: .public) scope=\(self.scopeName(scope), privacy: .public) user=\(userInitiated, privacy: .public) failed=\(error.localizedDescription, privacy: .public)")
             return .failure(.transaction(error))
         }
+    }
+
+    private func scopeName(_ scope: CGConfigureOption) -> String {
+        scope.contains(.permanently) ? "permanent" : "session"
     }
 
     /// No DDC/I2C traffic may run while this transaction is in flight: a pending

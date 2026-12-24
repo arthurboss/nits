@@ -52,4 +52,18 @@ struct DisplayConfigurationReadinessTests {
             builtIn: builtIn(online: true)
         ))
     }
+
+    @Test("A parked built-in remembered by the controller reacts even when presence omits it")
+    func rememberedParkedBuiltInReacts() {
+        #expect(DisplayConfigurationReadiness.shouldReact(
+            activeDisplaysWithModes: 0,
+            builtIn: nil,
+            builtInParked: true
+        ))
+        #expect(DisplayConfigurationReadiness.shouldReact(
+            activeDisplaysWithModes: 0,
+            builtIn: builtIn(online: true),
+            builtInParked: true
+        ))
+    }
 }

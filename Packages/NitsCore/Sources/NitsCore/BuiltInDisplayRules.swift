@@ -141,6 +141,35 @@ public enum BuiltInDisplayRules {
         displays.first { $0.kind == .builtIn }
     }
 
+    /// Keeps a remembered built-in in the presence list when the WindowServer
+    /// omits it. A SkyLight-disabled panel can disappear from every CoreGraphics
+    /// and SkyLight list; the rules and the reconfiguration gate must still see it
+    /// so the unplug can bring it back. An entry with the remembered id is
+    /// re-marked as built-in because `CGDisplayIsBuiltin` can answer false on a
+    /// stale id.
+    public static func ensuringBuiltInPresence(
+        _ displays: [DisplayPresence],
+        knownBuiltInID: UInt32?,
+        persistenceKey: String
+    ) -> [DisplayPresence] {
+        guard let knownBuiltInID else { return displays }
+        if let index = displays.firstIndex(where: { $0.displayID == knownBuiltInID }) {
+            var displays = displays
+            displays[index].kind = .builtIn
+            return displays
+        }
+        guard !displays.contains(where: { $0.kind == .builtIn }) else { return displays }
+        var displays = displays
+        displays.append(DisplayPresence(
+            displayID: knownBuiltInID,
+            persistenceKey: persistenceKey,
+            kind: .builtIn,
+            isOnline: false,
+            isActive: false
+        ))
+        return displays
+    }
+
     public static func activePhysicalExternals(_ displays: [DisplayPresence]) -> [DisplayPresence] {
         displays.filter(\.isPhysicalExternalActive)
     }
