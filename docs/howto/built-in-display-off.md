@@ -18,6 +18,7 @@ When enabled, the rule:
 
 - Requires at least one physical external display to be active.
 - Ignores AirPlay, Sidecar, DisplayLink, and virtual displays. A TV streamed over AirPlay does not count as an external display for this rule.
+- Counts a real monitor as physical even when it reports no EDID vendor or model, as some KVM, dock, and capture-adapter setups do. A display without a physical external display engine behind it still never counts.
 - Breaks mirror sets before changing anything, so the external display is not left mirroring a disabled panel.
 - Records which external display was attached. If that display leaves and returns, Nits reapplies the rule; when it leaves for good, Nits restores the built-in display.
 

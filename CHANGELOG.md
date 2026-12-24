@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-24
+
+### Fixed
+
+- The built-in display is now restored when the external display is unplugged while the built-in is off. A SkyLight-disabled panel can disappear from every display list, so Nits keeps it from its remembered identity, reacts to the screen-parameter change even without a CoreGraphics callback, and enables it with the permanent display configuration so the same reconfiguration does not undo the restore.
+- Turning off the built-in display now works with real external monitors that report no EDID identity because a KVM, dock, or capture adapter sits in between. Vendor and model zero no longer implies virtual: only a display without a physical external display engine is treated as virtual, so AirPlay, Sidecar, DisplayLink, BetterDisplay-style screens, and phantom displays still never count as a physical external.
+
 ## [0.2.6] - 2026-12-22
 
 ### Added
