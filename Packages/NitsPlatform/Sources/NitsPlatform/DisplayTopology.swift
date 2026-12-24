@@ -3,8 +3,8 @@ import Darwin
 
 /// `CGDisplayIsVirtualDevice` is present in the shared cache and listed by the
 /// SDK's text-based stub, but not linkable on this toolchain, so resolve it at
-/// runtime. The symbol is also absent on recent macOS builds, so callers combine
-/// this with the zero-identity heuristic below.
+/// runtime. The symbol is absent on recent macOS builds; `CoreDisplayInfo`
+/// reads the same flag from the per-display info dictionary as a fallback.
 private let virtualDisplaySymbol: (@convention(c) (CGDirectDisplayID) -> UInt32)? = {
     guard let handle = dlopen(
         "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
@@ -22,12 +22,14 @@ public enum DisplayTopology {
         !isVirtual(displayID) && CGDisplayIsInHWMirrorSet(displayID) == 0
     }
 
+    /// A display that only exists in the compositor: BetterDisplay-style virtual
+    /// screens, Sidecar, AirPlay, and SkyLight phantoms. Zero vendor/model alone
+    /// is not proof: real panels behind a KVM or capture adapter can report no
+    /// EDID identity while still driving a physical external display engine.
     public static func isVirtual(_ displayID: CGDirectDisplayID) -> Bool {
         if isVirtualSymbolValue(displayID) != 0 { return true }
-        // Virtual and phantom displays report no vendor/model, and CoreGraphics
-        // leaves both at zero. Fail closed: such a display must never justify
-        // turning off the built-in panel.
-        return CGDisplayVendorNumber(displayID) == 0 && CGDisplayModelNumber(displayID) == 0
+        return CoreDisplayInfo.isVirtualDevice(for: displayID)
+            || CoreDisplayInfo.isAirPlay(for: displayID)
     }
 
     public static func isAppleDisplay(_ displayID: CGDirectDisplayID) -> Bool {

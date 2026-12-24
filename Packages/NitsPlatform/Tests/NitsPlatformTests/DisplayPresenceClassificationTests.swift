@@ -37,6 +37,55 @@ struct DisplayPresenceClassificationTests {
         ) == .virtual)
     }
 
+    @Test("A zero-identity panel on a real external transport is physical")
+    func zeroIdentityOnExternalTransport() {
+        // Real monitors behind a KVM, dock or capture adapter can report no EDID
+        // identity (vendor 0, model 0) while still driving the external display
+        // engine at a normal desktop mode.
+        #expect(DisplayPresenceCollector.classify(
+            isBuiltIn: false,
+            vendor: 0,
+            model: 0,
+            name: "",
+            hasPhysicalTransport: true,
+            hasPlausibleMode: true
+        ) == .unknown)
+    }
+
+    @Test("Zero identity without an external transport stays virtual")
+    func zeroIdentityWithoutTransportStaysVirtual() {
+        let phantomMode = DisplayPresenceCollector.classify(
+            isBuiltIn: false,
+            vendor: 0,
+            model: 0,
+            name: "",
+            hasPhysicalTransport: false,
+            hasPlausibleMode: true
+        )
+        let phantomDisplay = DisplayPresenceCollector.classify(
+            isBuiltIn: false,
+            vendor: 0,
+            model: 0,
+            name: "",
+            hasPhysicalTransport: false,
+            hasPlausibleMode: false
+        )
+        #expect(phantomMode == .virtual)
+        #expect(phantomDisplay == .virtual)
+    }
+
+    @Test("A zero-identity transport with a degenerate mode stays virtual")
+    func zeroIdentityDegenerateModeStaysVirtual() {
+        #expect(DisplayPresenceCollector.classify(
+            isBuiltIn: false,
+            vendor: 0,
+            model: 0,
+            name: "",
+            hasPhysicalTransport: true,
+            hasPlausibleMode: false
+        ) == .virtual)
+    }
+
     @Test("Virtual display names are not physical externals")
     func virtualNames() {
         for name in ["BetterDisplay", "Virtual Display", "Dummy 2", "iPad", "DeskPad"] {

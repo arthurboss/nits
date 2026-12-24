@@ -53,6 +53,33 @@ struct BuiltInDisplayRulesTests {
             == .disable(displayID: 1))
     }
 
+    @Test("A physical external with no EDID identity still allows the built-in off")
+    func allowsBuiltInWithZeroIdentityExternal() {
+        // This monitor reports vendor 0, model 0 (KVM/dock/capture adapter without
+        // EDID) but is a real panel on the external display engine, so the
+        // classifier marks it `unknown`, not `virtual`.
+        let panel = DisplayPresence(
+            displayID: 2,
+            persistenceKey: "external",
+            kind: .unknown,
+            isOnline: true,
+            isActive: true,
+            isMain: true,
+            vendor: 0,
+            model: 0,
+            name: ""
+        )
+        #expect(panel.isPhysicalExternalActive)
+        #expect(BuiltInDisplayRules.canDisable(
+            displays: [builtIn(), panel],
+            supportsDisabling: true
+        ))
+        #expect(BuiltInDisplayRules.manualAction(
+            displays: [builtIn(), panel],
+            supportsDisabling: true
+        ) == .disable(displayID: 1))
+    }
+
     @Test("Virtual externals do not count")
     func ignoresVirtualTransports() {
         let virtuals: [DisplayConnectionKind] = [.airPlay, .sidecar, .displayLink, .virtual]
