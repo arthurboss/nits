@@ -43,8 +43,13 @@ final class DisplayListModel {
                 (memory?.suppressesConfigurationEvents ?? false)
                     || (builtInDisplay?.isApplying ?? false)
             },
-            validate: {
-                DisplayAPI.snapshot().contains { $0.isActive && !$0.modes.isEmpty }
+            validate: { [weak builtInDisplay] in
+                DisplayConfigurationReadiness.shouldReact(
+                    activeDisplaysWithModes: DisplayAPI.snapshot()
+                        .filter { $0.isActive && !$0.modes.isEmpty }
+                        .count,
+                    builtIn: builtInDisplay?.presence.first { $0.kind == .builtIn }
+                )
             }
         ) { [weak self] in
             self?.handleConfigurationChange()

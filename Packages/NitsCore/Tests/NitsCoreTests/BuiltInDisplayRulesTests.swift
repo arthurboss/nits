@@ -199,6 +199,41 @@ struct BuiltInDisplayRulesTests {
         ) == .enable(displayID: 1))
     }
 
+    @Test("Unplugging the parked companion restores the built-in")
+    func parkedRestoresAfterCompanionLeaves() {
+        let parked = ParkedBuiltInRecord(builtInKey: "builtin:1", companionKeys: ["ext"])
+        let docked = [builtIn(online: false, active: false), external(id: 2, key: "ext")]
+        #expect(BuiltInDisplayRules.autoAction(
+            displays: docked,
+            autoTurnOffEnabled: false,
+            parked: parked,
+            supportsDisabling: true
+        ) == .none)
+
+        let unplugged = [builtIn(online: false, active: false)]
+        #expect(BuiltInDisplayRules.autoAction(
+            displays: unplugged,
+            autoTurnOffEnabled: false,
+            parked: parked,
+            supportsDisabling: true
+        ) == .enable(displayID: 1))
+    }
+
+    @Test("A parked built-in with no physical external left is the lone-display state")
+    func loneParkedBuiltIn() {
+        #expect(BuiltInDisplayRules.isLoneParkedBuiltIn([builtIn(online: false, active: false)]))
+        #expect(!BuiltInDisplayRules.isLoneParkedBuiltIn([
+            builtIn(online: false, active: false),
+            external(id: 2, key: "ext"),
+        ]))
+        #expect(!BuiltInDisplayRules.isLoneParkedBuiltIn([builtIn()]))
+        // AirPlay and other virtual transports never hold the built-in off.
+        #expect(BuiltInDisplayRules.isLoneParkedBuiltIn([
+            builtIn(online: false, active: false),
+            external(id: 3, key: "airplay", kind: .airPlay),
+        ]))
+    }
+
     @Test("A parked built-in stays off while its companion is still attached")
     func parkedStaysOff() {
         let displays = [builtIn(online: false, active: false), external(id: 2, key: "ext")]

@@ -145,6 +145,15 @@ public enum BuiltInDisplayRules {
         displays.filter(\.isPhysicalExternalActive)
     }
 
+    /// Nits has parked the built-in and no physical external is active any more:
+    /// the state unplugging the external that justified the off leaves. macOS can
+    /// report that displayless state as displays asleep, which must not keep the
+    /// panel off.
+    public static func isLoneParkedBuiltIn(_ displays: [DisplayPresence]) -> Bool {
+        guard let builtIn = builtIn(in: displays), !builtIn.isOnline else { return false }
+        return activePhysicalExternals(displays).isEmpty
+    }
+
     /// Why the built-in may not be turned off right now, or nil when it may.
     public static func disableBlocker(
         displays: [DisplayPresence],

@@ -161,7 +161,10 @@ public final class BuiltInDisplayController {
     public func evaluate() {
         guard canToggle, !isApplying else { return }
         refreshPresence()
-        guard !screensAsleep else { return }
+        // Unplugging the external that justified the off leaves no display at all,
+        // which macOS can report as displays asleep. That is the state the restore
+        // below exists to undo, so it must not hold the rule shut.
+        guard !screensAsleep || BuiltInDisplayRules.isLoneParkedBuiltIn(presence) else { return }
 
         if standDownUntilUndock {
             let externals = BuiltInDisplayRules.activePhysicalExternals(presence)
